@@ -1,0 +1,52 @@
+<style>
+#paper{max-width:800px;margin:auto;padding:clamp(24px,7vw,80px);min-height:70vh;line-height:1.95;font-size:17px;white-space:pre-wrap;overflow-wrap:anywhere}
+#paper p{color:inherit;font-size:inherit}#paper:empty:before{content:'从这里开始写…';color:#8a8c87}
+#paper:focus{outline:0}#paper h1{font-size:1.9em}#paper h2{font-size:1.45em}
+@media print{#paper{padding:0;max-width:none}#paper:empty:before{display:none}}
+</style>
+<div class="bar">
+<button id="open">打开文稿</button>
+<button data-block="h1">标题</button><button data-block="h2">小标题</button><button data-block="div">正文</button>
+<button data-cmd="bold" aria-label="粗体"><b>B</b></button><button data-cmd="italic" aria-label="斜体"><i>I</i></button>
+<button data-cmd="insertUnorderedList">• 列表</button><button data-cmd="undo">撤销</button>
+<button id="txt" class="push">存 TXT</button><button id="pdf">打印 / PDF</button><button class="primary" id="html">保存文稿</button>
+</div>
+<article id="paper" class="panel" contenteditable="true" role="textbox" aria-label="文稿" aria-multiline="true"></article>
+<!-- script -->
+const paper=$('paper');
+const stats=()=>say(paper.innerText.replace(/\s/g,'').length+' 字 · 可打开 UTF-8 TXT 或轻写 HTML。粘贴只保留文字。');
+paper.oninput=()=>{dirty=true;stats()};
+paper.onpaste=e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))};
+paper.ondrop=e=>e.preventDefault();
+for(const b of document.querySelectorAll('[data-cmd],[data-block]')){
+  b.onmousedown=e=>e.preventDefault();
+  b.onclick=()=>{paper.focus();document.execCommand(b.dataset.cmd||'formatBlock',false,b.dataset.block||null);paper.oninput()};
+}
+function clean(node){
+  if(node.nodeType===3)return document.createTextNode(node.data);
+  const tag=node.nodeName;
+  if(['SCRIPT','STYLE','TEMPLATE','IFRAME','OBJECT'].includes(tag))return document.createTextNode('');
+  const el=/^(H[1-6]|DIV|P|BR|B|STRONG|I|EM|UL|OL|LI|U|S)$/.test(tag)?document.createElement(tag):document.createDocumentFragment();
+  for(const child of node.childNodes)el.append(clean(child));
+  return el;
+}
+$('open').onclick=()=>pick('.txt,.md,.html',async f=>{
+  if(f.size>2**21)throw Error('请使用 2 MiB 以内的文稿');
+  if(!replaceOK())return;
+  const text=await f.text();
+  if(/\.html$/i.test(f.name)){
+    const template=document.createElement('template');template.innerHTML=text;
+    const doc=template.content.querySelector('article');
+    if(!doc)throw Error('请使用轻写导出的 HTML 文稿');
+    paper.replaceChildren(clean(doc));
+  }else paper.innerText=text;
+  dirty=false;stats();
+});
+$('txt').onclick=()=>saveText(paper.innerText,'文稿.txt');
+$('pdf').onclick=()=>window.print();
+$('html').onclick=()=>{
+  const article=document.createElement('article');article.append(clean(paper));
+  saveText('<!doctype html><meta charset="utf-8"><title>文稿</title><style>article{max-width:42em;margin:8vh auto;padding:1em;font:17px/1.95 sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}</style>'+article.outerHTML,'文稿.html','text/html');
+  dirty=false;
+};
+stats();paper.focus();

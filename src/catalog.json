@@ -1,0 +1,10 @@
+[
+ {"id":"write","title":"轻写","en":"Write","color":"#325fc1","group":"办公","desc":"写一篇有标题、列表和强调的文稿，排好版直接导出 PDF。","format":"TXT · HTML · PDF"},
+ {"id":"slides","title":"轻演","en":"Slides","color":"#ce511f","group":"办公","desc":"用分隔线把提纲拆成幻灯片。选好配色，按方向键翻页。","format":"TXT · 放映 · PDF"},
+ {"id":"grid","title":"轻表","en":"Grid","color":"#147755","group":"办公","desc":"打开一张 CSV 表格，改几行数据，再算出合计或平均值。","format":"CSV · TSV · 公式"},
+ {"id":"pixel","title":"轻图","en":"Pixel","color":"#8147b9","group":"创作","desc":"拖出要保留的画面，旋转、调亮或缩小后保存一张新图。","format":"PNG · JPEG · WebP"},
+ {"id":"cut","title":"轻剪","en":"Cut","color":"#b43d68","group":"创作","desc":"标记起点和终点，预览并截取一段带原声或静音的短片。","format":"MP4 · 原编码截取"},
+ {"id":"LightClean","title":"轻舟清理","en":"LightClean","color":"#00758b","group":"Mac","desc":"查看缓存、日志和大文件的占用，逐项确认后移到废纸篓。","format":"macOS 14+ · Apple Silicon","asset":"LightClean-arm64.zip"},
+ {"id":"HarborSSH","title":"Harbor SSH","en":"SSH","color":"#34445e","group":"Mac","desc":"在本机与服务器之间传文件，打开终端或直接编辑远端文本。","format":"macOS 14+ · Apple Silicon","asset":"HarborSSH-arm64.zip"},
+ {"id":"ClipHarbor","title":"拾贴","en":"ClipHarbor","color":"#966018","group":"Mac","desc":"按需记录复制过的文字和图片，用 ⌥⌘V 搜索并取回。","format":"macOS 14+ · Apple Silicon","asset":"ClipHarbor-arm64.zip"}
+]

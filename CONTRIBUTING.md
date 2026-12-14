@@ -1,0 +1,47 @@
+# 参与轻重构
+
+## 第一次贡献
+
+会用软件就能参与。可以[提议下一款](https://github.com/aicuc/LightRebuild/issues/new?template=idea.yml)，也可以选择下面一件小事开始。
+
+- **试用一个边界。** 用虚构数据做一份有逗号、引号和空行的 CSV，检查导入、导出后能否原样打开。
+- **减少一次操作。** 比如给轻图加一个常用裁剪比例。在提案里先说明今天需要点几次，改完要点几次。
+- **降低一次内存峰值。** 测试大图片连续还原三次，附上设备、浏览器、文件规模、改动前后的读数。
+
+请先[搜索已有提案](https://github.com/aicuc/LightRebuild/issues)，再开 Issue 或提交小范围 PR。说明用户输入、得到的结果，以及哪些功能刻意留在范围外。欢迎中文和英文。涉及个人内容时请使用合成样例，不要提交真实服务器、密钥、剪贴板历史、私人文件或日志。
+
+## 修改单文件工具
+
+1. Fork 后从 main 创建分支。每次改一个任务，使用原生浏览器 API，避免联网依赖、跟踪器和动态执行用户输入。
+2. 修改 `src/<工具名>.html`。文件由 `<!-- script -->` 分隔界面与脚本，公共样式和文件读写在 `src/shell.html`。新增工具还需更新 `src/catalog.json`、`src/index.html` 的图标及 README。
+3. 运行下方命令，提交源码和生成的 `docs/`。构建会检查每款工具的 32 KiB 预算。如需调整，请在 PR 中给出用户收益和实测数据。
+4. 打开刚生成的文件，断网验证打开、编辑、保存、重新打开。检查空文件、格式错误、取消和移动端宽度。说明是否测试了键盘操作。
+
+```sh
+python3 scripts/build.py
+node --test tests/source.test.cjs
+```
+
+完整交互测试还需要 Node.js 22+、桌面 Chrome、FFmpeg 和 ffprobe。以下命令只在临时目录安装 Playwright 驱动。运行时生成虚构文件并打印截图所在的临时目录。
+
+```sh
+deps=$(mktemp -d)
+npm install --prefix "$deps" playwright-core
+NODE_PATH="$deps/node_modules" node tests/browser.cjs
+```
+
+## 修改 Mac 工具
+
+使用 Apple Silicon、macOS 14+、Swift 6 和 Python 3。进入对应目录，保留相邻的 `mac/MacToolShared`。Harbor SSH 首次构建需要下载 SwiftTerm 及其依赖。
+
+```sh
+cd mac/LightClean
+./scripts/test.sh
+./scripts/build-app.sh release
+```
+
+测试必须使用独立的临时目录、虚构连接或私有测试剪贴板。不要放宽清理路径、用户确认、主机指纹和敏感数据保护。Harbor SSH 的常规测试跳过需要本地 SSH 服务的用例，另见[专项测试](mac/HarborSSH/README.md)。三款构建完成后，在仓库根目录运行 `./scripts/package-mac.sh`。
+
+## 提交前
+
+请记录[资源变化](BENCHMARKS.md)，补充能复现改动的测试。欢迎使用 AI 辅助实现，提交者需要理解并复核代码、许可、错误路径和文件安全。仅提交有权按 [MIT](LICENSE) 分发的内容。保留第三方许可，不复制商业软件的图标、素材和源码。

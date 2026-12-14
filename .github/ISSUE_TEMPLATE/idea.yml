@@ -1,0 +1,24 @@
+name: 提议下一款小工具
+description: 描述一个经常重复的小任务，或者一个你觉得可以删掉的步骤。
+title: "[提案] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: 你为了做哪一步，才打开那个大软件？
+      placeholder: 例如，每周从一份 PDF 中提取第 2、4 页发给同事。
+    validations:
+      required: true
+  - type: textarea
+    id: flow
+    attributes:
+      label: 输入是什么？希望得到什么？
+      description: 请用虚构数据说明。不要上传私人文件、服务器地址或凭据。
+    validations:
+      required: true
+  - type: textarea
+    id: limits
+    attributes:
+      label: 哪些功能可以舍弃？有什么设备或资源限制？
+      placeholder: 例如，只需要在旧 Mac 上离线运行，不需要账户、云盘或 OCR。

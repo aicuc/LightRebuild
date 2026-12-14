@@ -1,0 +1,21 @@
+name: Check tools
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/build.py && git diff --exit-code -- docs
+      - run: node --test tests/source.test.cjs
+  mac:
+    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [LightClean, ClipHarbor, HarborSSH]
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/test.sh
+        working-directory: mac/${{ matrix.tool }}

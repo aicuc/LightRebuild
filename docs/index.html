@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LightRebuild 轻重构 · 轻量开源软件目录</title>
+<meta name="description" content="从大软件里提取最常用的一步。在线打开、下载离线单文件，或试试原生 Mac 工具。">
+<link rel="icon" href="mark.svg">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#21241e;--muted:#60635e;--line:#dadcd3;--accent:#df4815;--paper:#fafaf6;color:var(--ink);background:var(--paper);font:16px/1.65 'Avenir Next','PingFang SC','Microsoft YaHei',sans-serif;scroll-behavior:smooth;scroll-padding-top:30px}
+body,h1,h2,h3,p{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:var(--accent)}
+button{font:inherit;cursor:pointer;background:transparent;border:none;color:var(--muted)}
+a:focus-visible,button:focus-visible{outline:3px solid #ea805d;outline-offset:3px}
+header,main,footer{width:min(1120px,90%);margin:auto}
+header,nav,.brand,.btn,.actions,.section-title,.filters,.top,.bottom,footer{display:flex;align-items:center}
+header,footer,.section-title,.bottom{justify-content:space-between}
+header{height:84px;border-bottom:1px solid var(--line)}
+.brand{font:800 23px 'Trebuchet MS',sans-serif;letter-spacing:-1px;gap:10px}
+.brand img{width:35px}
+nav{gap:32px;font-size:14px;font-weight:600}
+.btn{gap:9px;justify-content:center;border:1px solid #cfd1c7;border-radius:9px;font-weight:600;padding:10px 18px;font-size:14px;background:#fff}
+nav .btn{padding:7px 14px}
+.btn.dark{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn:hover{border-color:var(--accent);color:var(--accent)}.dark:hover{background:var(--accent);color:white}
+.hero{display:grid;grid-template-columns:1.26fr 1fr;align-items:center;padding:42px 0 45px;gap:1vw}
+.hero img{width:100%}
+.kicker,.meta,.size,footer,.sub{font:12px/1.5 'SFMono-Regular',Consolas,monospace;letter-spacing:.04em}
+.kicker{color:#b63910;display:flex;align-items:center;gap:10px;font-weight:600}
+.kicker:before{content:'';width:25px;height:2px;background:var(--accent)}
+h1{font-size:clamp(46px,5.45vw,78px);line-height:1.22;letter-spacing:-.075em;font-weight:800;margin:18px 0}
+em{color:var(--accent);font-style:normal}
+.hero p{font-size:17px;line-height:1.85;color:var(--muted);max-width:30em;text-wrap:pretty}
+.actions{gap:12px;margin-top:26px}
+.section-title{padding:23px 0;border-top:1px solid var(--line);gap:16px;flex-wrap:wrap}
+h2{font-size:26px;letter-spacing:-.04em}h2 small{font:500 14px monospace;vertical-align:top;color:var(--accent);margin-left:9px}
+.filters{gap:5px}.filters button{font-size:14px;border-radius:7px;padding:6px 15px}
+.filters button:hover{background:#efefe9}.filters [aria-pressed=true]{background:var(--ink);color:white}
+#cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.card,.invite{display:flex;flex-direction:column;background:white;border:1px solid var(--line);padding:24px;border-radius:15px}
+.card{transition:border-color .18s,transform .18s;min-height:248px}
+.card:hover{transform:translateY(-2px);border-color:var(--tone)}
+.top{gap:14px}.icon{display:grid;place-items:center;width:46px;height:46px;border-radius:13px;color:var(--tone);background:color-mix(in srgb,var(--tone) 10%,white)}
+.icon svg{width:27px;height:27px}h3{font-size:21px;line-height:1.3;letter-spacing:-.035em}
+.sub,.meta,.size,footer{color:var(--muted)}.sub{letter-spacing:0}.size{margin-left:auto;align-self:start;letter-spacing:0}
+.card p,.invite p{font-size:15px;color:#53564f;margin:18px 0 10px;line-height:1.7}
+.meta{margin-top:auto;font-size:12px;letter-spacing:0}
+.bottom{border-top:1px solid #ebebe6;margin-top:17px;padding-top:14px;font-size:14px;gap:14px}
+.bottom a:first-child{color:var(--tone);font-weight:650;margin-right:auto}.bottom a:hover{text-decoration:underline}
+.bottom a:not(:first-child){color:var(--muted);font-size:13px}
+.invite{background:#fff2e8;border-color:#efcfba;justify-content:center;align-items:start}
+.invite h3{margin-top:12px}.invite a{font-size:14px;font-weight:bold;color:#b8390a}
+.note{font-size:13px;color:var(--muted);margin:20px 0 48px}
+.note a,footer a{text-decoration:underline;text-underline-offset:3px}
+footer{padding:26px 0 44px;border-top:1px solid var(--line);gap:16px;flex-wrap:wrap}
+[hidden]{display:none!important}
+@media(max-width:990px){#cards{grid-template-columns:repeat(2,minmax(0,1fr))}.hero p{font-size:15px}.hero{grid-template-columns:1.3fr 1fr}.card{padding:20px}}
+@media(max-width:740px){header{height:68px}nav>a:not(.btn){display:none}.hero{grid-template-columns:1fr;padding:40px 0 15px}h1{font-size:clamp(39px,10vw,60px)}.hero img{max-width:330px;justify-self:center;margin-top:15px}.filters button{padding:6px 12px}.section-title{padding:18px 0}.brand{font-size:20px}.brand img{width:31px}.actions .btn{padding:10px 14px}}
+@media(max-width:610px){#cards{grid-template-columns:1fr}.card{min-height:0}.section-title{align-items:start;flex-direction:column;gap:10px}.filters{gap:1px}nav .btn{font-size:13px;padding:6px 9px}}
+@media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}.card:hover{transform:none}}
+</style>
+<header><a href="./" class="brand"><img src="mark.svg" alt="">LightRebuild</a>
+<nav><a href="#tools">工具目录</a><a href="https://github.com/aicuc/LightRebuild/blob/main/CONTRIBUTING.md">参与共建</a><a class="btn" href="https://github.com/aicuc/LightRebuild">GitHub ↗</a></nav></header>
+<main>
+<section class="hero">
+<div><div class="kicker">轻重构 &nbsp; / &nbsp; OPEN SOURCE</div>
+<h1>把软件，<em>做轻。</em></h1>
+<p>用 AI 重新做一遍大软件里最常用的那一步。<br>写文稿、算表格、剪视频，打开就能用，文件留在本机。</p>
+<div class="actions"><a href="#tools" class="btn dark">浏览工具　↓</a><a class="btn" href="https://github.com/aicuc/LightRebuild/issues/new?template=idea.yml">＋ 提议下一款</a></div></div>
+<img src="flight.svg" alt="一架橙色纸飞机从层叠的软件窗口中飞出">
+</section>
+<section id="tools"><div class="section-title"><h2>工具目录<small id="count">08</small></h2>
+<div class="filters" role="group" aria-label="筛选工具"><button aria-pressed="true">全部</button><button aria-pressed="false">办公</button><button aria-pressed="false">创作</button><button aria-pressed="false">Mac 原生</button></div></div>
+<div id="cards"></div>
+<noscript>请启用 JavaScript 或从 <a href="https://github.com/aicuc/LightRebuild">GitHub 项目页</a>下载。</noscript>
+<p class="note">网页标注单个 HTML 的大小，可下载后离线打开。Mac 标注 ZIP 大小，应用使用临时签名，未经 Apple 公证。<a href="https://github.com/aicuc/LightRebuild/blob/main/BENCHMARKS.md">查看测量方法</a></p></section>
+</main>
+<footer><span>LightRebuild　/　MIT License</span><a href="https://github.com/aicuc/LightRebuild/releases">版本与校验值 ↗</a><a href="https://github.com/aicuc/LightRebuild/issues">问题与提案 ↗</a></footer>
+<script>
+const apps=[
+  {
+    "id": "write",
+    "title": "轻写",
+    "en": "Write",
+    "color": "#325fc1",
+    "group": "办公",
+    "desc": "写一篇有标题、列表和强调的文稿，排好版直接导出 PDF。",
+    "format": "TXT · HTML · PDF",
+    "bytes": 6951
+  },
+  {
+    "id": "slides",
+    "title": "轻演",
+    "en": "Slides",
+    "color": "#ce511f",
+    "group": "办公",
+    "desc": "用分隔线把提纲拆成幻灯片。选好配色，按方向键翻页。",
+    "format": "TXT · 放映 · PDF",
+    "bytes": 8634
+  },
+  {
+    "id": "grid",
+    "title": "轻表",
+    "en": "Grid",
+    "color": "#147755",
+    "group": "办公",
+    "desc": "打开一张 CSV 表格，改几行数据，再算出合计或平均值。",
+    "format": "CSV · TSV · 公式",
+    "bytes": 12448
+  },
+  {
+    "id": "pixel",
+    "title": "轻图",
+    "en": "Pixel",
+    "color": "#8147b9",
+    "group": "创作",
+    "desc": "拖出要保留的画面，旋转、调亮或缩小后保存一张新图。",
+    "format": "PNG · JPEG · WebP",
+    "bytes": 8807
+  },
+  {
+    "id": "cut",
+    "title": "轻剪",
+    "en": "Cut",
+    "color": "#b43d68",
+    "group": "创作",
+    "desc": "标记起点和终点，预览并截取一段带原声或静音的短片。",
+    "format": "MP4 · 原编码截取",
+    "bytes": 14455
+  },
+  {
+    "id": "LightClean",
+    "title": "轻舟清理",
+    "en": "LightClean",
+    "color": "#00758b",
+    "group": "Mac",
+    "desc": "查看缓存、日志和大文件的占用，逐项确认后移到废纸篓。",
+    "format": "macOS 14+ · Apple Silicon",
+    "asset": "LightClean-arm64.zip"
+  },
+  {
+    "id": "HarborSSH",
+    "title": "Harbor SSH",
+    "en": "SSH",
+    "color": "#34445e",
+    "group": "Mac",
+    "desc": "在本机与服务器之间传文件，打开终端或直接编辑远端文本。",
+    "format": "macOS 14+ · Apple Silicon",
+    "asset": "HarborSSH-arm64.zip"
+  },
+  {
+    "id": "ClipHarbor",
+    "title": "拾贴",
+    "en": "ClipHarbor",
+    "color": "#966018",
+    "group": "Mac",
+    "desc": "按需记录复制过的文字和图片，用 ⌥⌘V 搜索并取回。",
+    "format": "macOS 14+ · Apple Silicon",
+    "asset": "ClipHarbor-arm64.zip"
+  }
+];
+const icons=[
+'M14 2H5a1 1 0 0 0-1 1v18a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8z M14 2v6h6M8 12h8m-8 4h6',
+'M2 4h20M4 4v13h16V4M12 17v3m-4 2 4-2 4 2M9 13l3-4 3 2 2-3',
+'M3 4h18v16H3zM3 9h18M3 14.5h18M9 9v11m6-11v11',
+'M3 4h18v16H3zM3 17l5-5 4 4 4-6 5 6M11 8a1.4 1.4 0 1 1-2.8 0 1.4 1.4 0 1 1 2.8 0',
+'M9 6a3.3 3.3 0 1 1-6.6 0A3.3 3.3 0 0 1 9 6M9 18a3.3 3.3 0 1 1-6.6 0A3.3 3.3 0 0 1 9 18M8 8l13 12M8 16 21 4',
+'M5 16 16 5a2.2 2.2 0 1 1 3 3L8 19M5 16l3 3-5 2zM4 4v6m-3-3h6m11 7v7m-3.5-3.5h7',
+'M2 4h20v16H2zM6 9l3 3-3 3m6 0h5',
+'M8 5H4v17h16V5h-4M8 3h8v4H8zM8 12h8m-8 4h5'
+];
+const repo='https://github.com/aicuc/LightRebuild';
+const cards=document.getElementById('cards');
+function render(group){
+  cards.replaceChildren();let n=0;
+  apps.forEach((a,i)=>{
+    if(group!=='全部'&&!group.startsWith(a.group))return;
+    n++;
+    const card=document.createElement('article'),url='apps/'+a.id+'.html';
+    card.className='card';card.style.setProperty('--tone',a.color);
+    const size=a.bytes?(a.bytes<1048576?(a.bytes/1024).toFixed(1)+' KiB':(a.bytes/1048576).toFixed(2)+' MiB'):'macOS';
+    card.innerHTML=`<div class="top"><div class="icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[i]}"/></svg></div>
+    <div><h3>${a.title}</h3><span class="sub">${a.en}</span></div><span class="size">${size}</span></div>
+    <p>${a.desc}</p><div class="meta">${a.format}</div><div class="bottom">`+
+    (a.asset?`<a href="${repo}/releases/latest/download/${a.asset}">下载 Mac 版 ↓</a><a href="${repo}/tree/main/mac/${a.id}">说明与源码 ↗</a>`:
+    `<a href="${url}">打开工具 →</a><a href="${url}" download="${a.id}.html">下载离线版</a><a href="${repo}/blob/main/src/${a.id}.html">源码 ↗</a>`)+'</div>';
+    cards.append(card);
+  });
+  document.getElementById('count').textContent=String(n).padStart(2,'0');
+  cards.insertAdjacentHTML('beforeend',`<aside class="invite"><div class="kicker">欢迎共建</div><h3>你只需要哪一步？</h3><p>告诉我们你常用的软件、最常点的那个按钮，以及愿意舍弃的功能。</p><a href="${repo}/issues/new?template=idea.yml">提交重构提案 ↗</a></aside>`);
+}
+document.querySelectorAll('.filters button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.filters button').forEach(k=>k.setAttribute('aria-pressed',k===b));
+  render(b.textContent);
+});
+render('全部');
+</script></html>

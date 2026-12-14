@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 490 330" fill="none" stroke-linejoin="round" stroke-linecap="round">
+<defs>
+ <pattern id="dot" x="0" y="0" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".9" fill="#c8c7bb"/></pattern>
+ <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(25)"><path d="M0 0v5" stroke="#858580" stroke-width="1"/></pattern>
+ <g id="slab" stroke="#31332e" stroke-width="1.6">
+ <path d="m96 169 128-63q8-4 18 0l148 59v11q0 4-6 7l-129 65q-8 4-17 0l-136-57q-6-3-6-8z" fill="#eae9e1"/>
+ <path d="m247 239 143-72v9q0 4-6 7l-129 65-8 2z" fill="url(#hatch)"/>
+ <path d="m102 165 128-63q7-3 15 0l139 58q13 6 0 12l-129 65q-8 4-17 0l-136-57q-13-7 0-15Z" fill="#fffef9"/>
+ <path d="m117 186 145-72" stroke-width="1"/>
+ <g fill="#30312d" stroke="none"><ellipse cx="118" cy="171" rx="3.4" ry="2.1"/><ellipse cx="128" cy="166" rx="3.4" ry="2.1"/><ellipse cx="138" cy="161" rx="3.4" ry="2.1"/></g>
+ </g>
+</defs>
+<path fill="url(#dot)" d="M15 16h460v296H15z"/>
+<g stroke="#b1b2a7" stroke-dasharray="4 5"><path d="M30 213 433 14M60 87l393 163M48 198l268 110m-135 6 275-137M95 106v136m296-151v145M247 150v160"/></g>
+<path d="M101 237 238 169 401 232 251 308Z" fill="#dad9ce" opacity=".7"/>
+<use href="#slab" y="42"/><use href="#slab" y="6"/><use href="#slab" y="-32"/>
+<path d="m159 148 75-37m-60 43 96-47m-70 56 40-19m-17 29 33-16" stroke="#d8d8ce" stroke-width="5"/>
+<path d="M33 95c87-54 99 46 26 44-48-1 21-96 153-58" stroke="#e95321" stroke-width="2" stroke-dasharray="5 6"/>
+<g stroke="#823016" stroke-width="1.6">
+ <path d="m129 78 278-56-144 154-19-68Z" fill="#fc612a"/>
+ <path d="M129 78 407 22 215 96Z" fill="#ff8850"/>
+ <path d="M215 96 407 22 244 108 207 152Z" fill="#ffbb8a"/>
+ <path d="m207 152 37-44 8 29Z" fill="#b93b10"/>
+ <path d="M244 108 407 22 263 176Z" fill="#f2551e"/>
+</g>
+<path d="m260 112 102-60" stroke="#ffb18a" stroke-width="2"/>
+<g stroke="#2b322d" stroke-width="1.6"><path d="M60 39h12m-6-6v12m352 192h12m-6-6v12m-306 20h12m-6-6v12m308-139h12m-6-6v12"/></g>
+<g stroke="#e95321" stroke-width="2"><path d="m78 230-19 9m17 1-9 4m282-125 34-18m-22 21 14-7"/></g>
+</svg>

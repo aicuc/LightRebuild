@@ -1,0 +1,80 @@
+<style>
+#desk{display:grid;grid-template-columns:30% minmax(0,1fr);gap:22px}
+#outline{min-height:48vh;line-height:1.8}
+#deck{container-type:inline-size;min-width:0}
+.slide{aspect-ratio:16/9;padding:7%;display:flex;flex-direction:column;justify-content:center;position:relative;background:var(--bg);color:var(--fg);border-radius:10px;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.slide b{position:absolute;top:7%;left:7%;color:var(--mark);font:700 2cqw monospace}
+.slide h1{font-size:6.2cqw;margin:3cqw 0 1.5cqw;line-height:1.2}
+.slide div{font-size:2.9cqw;line-height:1.65}
+#controls{margin-top:14px}
+body.show header,body.show .bar,body.show #outline,body.show output{display:none}
+body.show{background:#111}body.show main{margin:0 auto;width:min(100vw,177.77vh)}
+body.show #desk{display:block}body.show #controls{position:fixed;bottom:8px;right:12px;opacity:.2}body.show #controls:hover{opacity:1}
+@media(max-width:700px){#desk{grid-template-columns:100%}#outline{min-height:180px;height:30vh}}
+@page{size:320mm 180mm;margin:0}
+@media screen{.slide:not(.active){display:none}}
+@media print{#desk{display:block}#outline,#controls{display:none}.slide{border-radius:0;break-after:page}.slide:last-child{break-after:auto}}
+</style>
+<div class="bar"><button id="open">打开提纲</button><button id="add">＋ 加一页</button>
+<select id="theme" aria-label="主题"><option>暖白</option><option>深海</option><option>森林</option></select>
+<button class="push" id="save">保存提纲</button><button id="pdf">打印 / PDF</button><button class="primary" id="start">▶ 放映</button></div>
+<div id="desk">
+<textarea id="outline" aria-label="幻灯片提纲" spellcheck="false">一次轻装旅行
+两天，一只背包，一条海岸线。
+---
+周六 · 沿海步道
+07:30 从码头出发
+11:00 在灯塔下野餐
+---
+周日 · 回到城里
+把旅途写成一张明信片。</textarea>
+<section><div id="deck"></div><div id="controls" class="row noPrint"><button id="prev">← 上一页</button><span id="num"></span><button id="next">下一页 →</button><button id="exit" class="push" hidden>结束放映</button></div></section>
+</div>
+<!-- script -->
+const input=$('outline'),deck=$('deck');
+let index=0;
+function go(n){
+  index=Math.max(0,Math.min(n,deck.children.length-1));
+  [...deck.children].forEach((s,i)=>s.classList.toggle('active',i===index));
+  $('num').textContent=(index+1)+' / '+deck.children.length;
+  $('prev').disabled=index===0;$('next').disabled=index===deck.children.length-1;
+  const s=deck.children[index];
+  say(s.scrollHeight>s.clientHeight+2?'本页内容过长，建议拆页后再打印。':'每页首行是标题，单独一行 --- 分页。放映时用 ← → 翻页，Esc 退出。');
+}
+function render(){
+  deck.replaceChildren();
+  const pages=input.value.split(/^---[ \t]*$/m);
+  pages.forEach((text,i)=>{
+    const s=document.createElement('article');s.className='slide';
+    const [title,...lines]=text.trim().split('\n');
+    for(const [tag,value] of [['b',String(i+1).padStart(2,'0')+' / '+pages.length],['h1',title],['div',lines.join('\n')]]){
+      const el=document.createElement(tag);el.textContent=value;s.append(el);
+    }
+    deck.append(s);
+  });
+  go(index);
+}
+function current(){go(input.value.slice(0,input.selectionStart).split(/^---[ \t]*$/m).length-1)}
+input.oninput=()=>{dirty=true;render();current()};input.onclick=input.onkeyup=current;
+$('theme').onchange=()=>{
+  const colors=[['#fff8e8','#2b2926','#cf4b20'],['#162743','#fff','#6ecefe'],['#143a30','#fff9dc','#d6f16f']][$('theme').selectedIndex];
+  ['bg','fg','mark'].forEach((v,i)=>deck.style.setProperty('--'+v,colors[i]));
+};
+$('add').onclick=()=>{input.value+='\n---\n新标题\n';input.focus();input.oninput();input.scrollTop=input.scrollHeight};
+$('open').onclick=()=>pick('.txt,.md',async f=>{
+  if(f.size>100000)throw Error('提纲上限为 100 KB');
+  if(replaceOK()){input.value=await f.text();index=0;render();dirty=false}
+});
+$('save').onclick=()=>{saveText(input.value,'提纲.txt');dirty=false};
+$('pdf').onclick=()=>window.print();
+$('prev').onclick=()=>go(index-1);$('next').onclick=()=>go(index+1);
+function show(on){document.body.classList.toggle('show',on);$('exit').hidden=!on;go(index)}
+$('start').onclick=async()=>{show(true);try{await document.documentElement.requestFullscreen()}catch{}};
+$('exit').onclick=()=>{show(false);if(document.fullscreenElement)document.exitFullscreen()};
+document.onfullscreenchange=()=>{if(!document.fullscreenElement)show(false)};
+document.onkeydown=e=>{
+  if(!document.body.classList.contains('show'))return;
+  if(e.key==='Escape')$('exit').click();
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();go(index+(e.key==='ArrowRight'?1:-1))}
+};
+$('theme').onchange();render();

@@ -1,0 +1,22 @@
+name: 报告错误或资源占用
+description: 帮我们复现操作失败、卡顿和内存增长。
+title: "[问题] "
+labels: ["bug"]
+body:
+  - type: input
+    id: app
+    attributes:
+      label: 工具、版本、系统和浏览器
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 做了什么？预期和实际结果分别是什么？
+      description: 请仅使用模拟材料。不要粘贴密钥、私人内容、真实连接信息或未脱敏的截图。
+    validations:
+      required: true
+  - type: textarea
+    id: measures
+    attributes:
+      label: 如果涉及性能，请写明文件规模、测量工具和操作前后读数。

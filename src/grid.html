@@ -1,0 +1,173 @@
+<style>
+#viewport{max-height:64vh;overflow:auto;background:white;border:1px solid var(--line);border-radius:9px}
+table{border-spacing:0;table-layout:fixed}
+td,th{padding:0;border:solid var(--line);border-width:0 1px 1px 0}
+th{font:13px/2.4 monospace;background:#e9efea;position:sticky;left:0;z-index:1;min-width:46px}
+thead th{top:0;z-index:2}thead th:first-child{z-index:3}
+td input.cell{padding:5px 8px;border:0;border-radius:0;width:130px;font:14px/1.65 monospace}
+td input:focus{outline-offset:-2px;background:var(--tint)}
+td input.fx{color:var(--accent);font-weight:bold}
+#fx{flex:1;min-width:120px;font-family:monospace}#ref{font:bold 14px monospace;min-width:45px;text-align:center}
+</style>
+<div class="bar"><button id="open">打开 CSV / TSV</button><button id="new">清空</button><button id="undo">撤销</button><button id="row">＋ 行</button><button id="col">＋ 列</button><button id="values" class="push">导出结果</button><button id="save" class="primary">保存 CSV</button></div>
+<div class="bar"><span id="ref">A1</span><input id="fx" aria-label="公式栏" placeholder="例如 =B2*C2 或 =SUM(D2:D8)"></div>
+<div id="viewport"><table id="table" aria-label="数据表"></table></div>
+<div class="row" style="margin-top:12px"><button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button></div>
+<p>双击或选中单元格编辑，按 Enter 换行。支持 + − * /、SUM、AVERAGE、MIN、MAX 和矩形区域。最多 2000 行 × 26 列。保存 CSV 会保留公式，仅在可信文件中使用。导出结果会将公式转成值并保护可能触发外部表格公式的文字。</p>
+<!-- script -->
+const MAX=2000, SIZE=24, letter=i=>String.fromCharCode(65+i);
+let rows=[['项目','数量','单价','小计'],['笔记本','3','12','=B2*C2'],['钢笔','2','25','=B3*C3'],['合计','','','=SUM(D2:D3)']];
+let count=SIZE,cols=8,page=0,x=0,y=0,historyLog=[];
+const raw=(r,c)=>rows[r]?.[c]??'';
+function parse(text,sep){
+  const result=[];let row=[],field='',quoted=false;
+  function push(){
+    if(row.length>=26)throw Error('超过 26 列');
+    row.push(field);field='';
+  }
+  text=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    if(ch==='"'&&quoted&&text[i+1]==='"'){field+='"';i++}
+    else if(ch==='"'&&(quoted||!field))quoted=!quoted;
+    else if(!quoted&&ch===sep)push();
+    else if(!quoted&&ch==='\n'){push();result.push(row);row=[];if(result.length>MAX)throw Error('超过 2000 行')}
+    else field+=ch;
+  }
+  if(quoted)throw Error('引号未闭合');
+  if(field||row.length||!result.length){push();result.push(row)}
+  if(result.length>MAX)throw Error('超过 2000 行');
+  return result;
+}
+function evaluator(){
+  const cache=new Map(),visiting=new Set();
+  let budget=250000;
+  function value(r,c){
+    const key=r*26+c,s=raw(r,c);
+    if(!s.startsWith('='))return s;
+    if(cache.has(key))return cache.get(key);
+    if(visiting.has(key)||visiting.size>80)return '#REF!';
+    visiting.add(key);
+    let answer;
+    try{
+      const f=s.slice(1).replace(/\s/g,'').toUpperCase();
+      if(f.length>500)throw Error();
+      let pos=0;
+      function take(re){
+        const match=f.slice(pos).match(re);
+        if(match){pos+=match[0].length;return match[0]}
+      }
+      function need(re){const t=take(re);if(!t)throw Error();return t}
+      function ref(){
+        const t=need(/^[A-Z][1-9]\d*/);
+        if(+t.slice(1)>MAX)throw Error();
+        return [+t.slice(1)-1,t.charCodeAt(0)-65];
+      }
+      function atom(){
+        if(take(/^-/))return -atom();
+        if(take(/^\(/)){const v=sum();need(/^\)/);return v}
+        const fn=take(/^(SUM|AVERAGE|MIN|MAX)(?=\()/);
+        if(fn){
+          need(/^\(/);const [a,b]=ref();need(/^:/);const [z,d]=ref();need(/^\)/);
+          let total=0,n=0,min=Infinity,max=-Infinity;
+          for(let i=a;i<=z;i++)for(let j=b;j<=d;j++){
+            if(--budget<0)throw Error();
+            const v=value(i,j);
+            if(String(v).startsWith('#'))throw Error();
+            if(String(v).trim()&&Number.isFinite(+v)){total+=+v;n++;min=Math.min(min,+v);max=Math.max(max,+v)}
+          }
+          return {SUM:total,AVERAGE:total/n,MIN:min,MAX:max}[fn];
+        }
+        if(/^[A-Z]/.test(f.slice(pos)))return +value(...ref());
+        return +need(/^(?:\d+\.?\d*|\.\d+)/);
+      }
+      function product(){let v=atom(),op;while((op=take(/^[*/]/)))v=op==='*'?v*atom():v/atom();return v}
+      function sum(){let v=product(),op;while((op=take(/^[+-]/)))v=op==='+'?v+product():v-product();return v}
+      answer=sum();
+      if(pos!==f.length||!Number.isFinite(answer))throw Error();
+    }catch{answer='#ERROR!'}
+    visiting.delete(key);cache.set(key,answer);return answer;
+  }
+  return value;
+}
+function commit(r,c,block){
+  const w=Math.max(...block.map(row=>row.length));
+  if(r+block.length>MAX||c+w>26){say('区域越界，未更改');return}
+  const before=rows.slice(r,r+block.length).map(row=>row?.slice());
+  historyLog.push({r,before,len:rows.length,count,cols,page});
+  if(historyLog.length>20)historyLog.shift();
+  block.forEach((row,i)=>row.forEach((v,j)=>{(rows[r+i]??=[])[c+j]=v}));
+  cols=Math.max(cols,c+w);count=Math.max(count,r+block.length);dirty=true;
+}
+function selectCell(r,c){y=r;x=c;$('ref').textContent=letter(c)+(r+1);$('fx').value=raw(r,c)}
+function refresh(){
+  const value=evaluator();
+  for(const el of document.querySelectorAll('.cell')){
+    const r=+el.dataset.r,c=+el.dataset.c;
+    if(document.activeElement!==el)el.value=String(value(r,c)).replaceAll('\n',' ↵ ');
+    el.classList.toggle('fx',raw(r,c).startsWith('='));
+    el.title=raw(r,c);
+  }
+  $('undo').disabled=!historyLog.length;
+}
+function draw(){
+  const start=page*SIZE,end=Math.min(count,start+SIZE),table=$('table');
+  table.replaceChildren();
+  const head=table.createTHead().insertRow();
+  for(let c=-1;c<cols;c++){const th=document.createElement('th');th.textContent=c<0?'':letter(c);head.append(th)}
+  const body=table.createTBody();
+  for(let r=start;r<end;r++){
+    const tr=body.insertRow(),th=document.createElement('th');th.textContent=r+1;tr.append(th);
+    for(let c=0;c<cols;c++){
+      const el=document.createElement('input');el.className='cell';el.dataset.r=r;el.dataset.c=c;
+      el.setAttribute('aria-label',letter(c)+(r+1));tr.insertCell().append(el);
+      el.onfocus=()=>{selectCell(r,c);el.value=raw(r,c);el.select()};
+      el.oninput=()=>$('fx').value=el.value;
+      el.onchange=()=>{commit(r,c,[[el.value]]);selectCell(r,c)};
+      el.onblur=refresh;
+      el.onkeydown=e=>{if(e.key==='Enter'){el.blur();body.rows[r-start+1]?.cells[c+1].firstChild.focus()}};
+      el.onpaste=e=>{
+        const data=e.clipboardData.getData('text/plain');if(!/[\t\n]/.test(data))return;
+        e.preventDefault();
+        try{const block=parse(data,'\t');el.blur();commit(r,c,block);draw()}catch(err){say(err.message)}
+      };
+    }
+  }
+  $('page').textContent=(start+1)+'–'+end+' / '+count+' 行';
+  $('prev').disabled=!page;$('next').disabled=end===count;
+  $('row').disabled=count>=MAX;$('col').disabled=cols>=26;
+  selectCell(start,0);refresh();
+}
+$('fx').onchange=()=>{commit(y,x,[[$('fx').value]]);refresh()};
+$('fx').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
+$('prev').onclick=()=>{page--;draw()};$('next').onclick=()=>{page++;draw()};
+$('row').onclick=()=>{page=Math.floor(count++/SIZE);draw()};
+$('col').onclick=()=>{cols++;draw();$('viewport').scrollLeft=99999};
+$('undo').onclick=()=>{
+  const h=historyLog.pop();if(!h)return;
+  rows.length=h.len;
+  for(let i=0;i<h.before.length;i++)rows[h.r+i]=h.before[i];
+  count=h.count;cols=h.cols;page=h.page;dirty=true;draw();
+};
+function load(data){
+  if(!replaceOK())return;
+  rows=data;count=Math.max(SIZE,rows.length);cols=Math.max(8,...rows.map(r=>r.length));
+  page=0;dirty=false;historyLog=[];say('');draw();
+}
+$('new').onclick=()=>load([]);
+$('open').onclick=()=>pick('.csv,.tsv',async f=>{
+  if(f.size>2**21)throw Error('请使用 2 MiB 以内的 UTF-8 文件');
+  load(parse(await f.text(),/\.tsv$/i.test(f.name)?'\t':','));
+});
+function exportCSV(values){
+  const get=values?evaluator():raw;
+  const width=Math.max(1,...Array.from(rows,r=>r?.length||0));
+  const text=Array.from(rows,(_,i)=>Array.from({length:width},(_,j)=>{
+    let v=String(get(i,j));
+    if(values&&/^[\s]*[=+@-]/.test(v)&&!Number.isFinite(+v))v="'"+v;
+    return '"'+v.replaceAll('"','""')+'"';
+  }).join(',')).join('\r\n');
+  saveText('\uFEFF'+text,values?'结果.csv':'表格.csv','text/csv');
+  if(!values)dirty=false;
+}
+$('save').onclick=()=>exportCSV(false);$('values').onclick=()=>exportCSV(true);draw();
