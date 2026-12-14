@@ -7,3 +7,5 @@ node_modules/
 .swiftpm/
 mac/VideoDock/vendor/
 mac/LightProxy/Resources/mihomo
+
+__pycache__/

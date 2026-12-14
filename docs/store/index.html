@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="轻重构的轻应用商店。每款应用下载和解压后都不超过 100 MB。在线试用、离线保存或下载原生 Mac 版。">
+<meta name="color-scheme" content="light">
+<title>轻应用商店 · LightRebuild</title>
+<link rel="icon" href="../mark.svg">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#22251f;--muted:#666b65;--orange:#cb4111;--hair:#e6e6df;--paper:#fff;--soft:#f5f5f1;color:var(--ink);background:var(--paper);font:15px/1.55 "Avenir Next","PingFang SC","Microsoft YaHei",sans-serif}
+body,h1,h2,h3,p{margin:0}
+body:has(dialog[open]){overflow:hidden}
+a,button,select,input{font:inherit;color:inherit}
+button,a,select{cursor:pointer;text-decoration:none;touch-action:manipulation}
+button,select,input{background:transparent;border:0;padding:0}
+button,a{transition:background .16s,color .16s}
+:focus-visible{outline:3px solid #ed7445;outline-offset:3px}
+[hidden]{display:none!important}svg{flex:none;display:block}
+header,main,footer{width:min(1140px,91%);margin:auto}
+header,nav,.logo,nav>*,.find,.line,.tabs,.tools,.get,.pict,.dialog-head,.btn,.facts>div,footer,.star,.close{display:flex;align-items:center}
+header,footer,.line,.facts>div{justify-content:space-between}
+header{height:82px}
+.logo{font:800 23px 'Trebuchet MS',sans-serif;letter-spacing:-1px;gap:10px}.logo img{width:34px}
+nav{gap:30px;font-size:14px;font-weight:550}nav>*{gap:7px}
+nav :is(button,a):hover,nav [aria-pressed=true],footer a:hover,.link:hover{color:var(--orange)}
+nav .gh{padding:7px 14px;border:1px solid var(--hair);border-radius:24px}
+#favnum{font-size:12px;font-variant-numeric:tabular-nums}
+.hero{border-radius:24px;background:linear-gradient(105deg,#fff1dc 0%,#ffefd9 44%,#ffe2bf 90%);overflow:hidden;position:relative;padding:34px 4.4% 37px;isolation:isolate}
+.art{position:absolute;right:0;height:100%;top:0;z-index:-1;max-width:62%;pointer-events:none}
+h1{font-size:clamp(38px,4.2vw,56px);font-weight:800;letter-spacing:-.055em;line-height:1.28}
+.hero p{margin:9px 0 24px;font-size:16px;color:#574c3d}
+.hero p b{color:#a23912}
+#policy{font-size:13px;margin-left:12px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ae876b}
+.find{width:min(485px,57%);gap:12px;background:white;border:1px solid #eddcca;border-radius:14px;height:54px;padding:0 16px;color:#77756c;box-shadow:0 4px 12px #8e4f1110}
+.find:focus-within{box-shadow:0 0 0 3px #f1b393}
+.find input{min-width:0;flex:1;outline:none;color:var(--ink);height:100%;font-size:16px}
+kbd{border:1px solid var(--hair);border-radius:5px;background:#fafaf8;font:14px monospace;padding:2px 6px}
+.line{margin:32px 0 7px;gap:14px;flex-wrap:wrap}
+.tabs,.tools{gap:6px}.tabs button{font-size:15px;padding:7px 18px;border-radius:30px;font-weight:550}
+.tabs button:hover,.close:hover,.star:hover{background:var(--soft)}
+.tabs [aria-pressed=true],.tabs [aria-pressed=true]:hover{background:var(--ink);color:white}
+.tools{font-size:13px;color:var(--muted);gap:14px}
+select{cursor:pointer;font-weight:550;color:var(--ink);padding:6px 2px}
+#list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:36px}
+article{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;align-items:center;min-height:126px;border-bottom:1px solid var(--hair);position:relative}
+.info{display:grid;grid-template-columns:62px minmax(0,1fr);column-gap:15px;align-items:center;text-align:left;border-radius:12px;width:100%}
+.pict{justify-content:center;width:62px;aspect-ratio:1;border-radius:24%;background:linear-gradient(155deg,color-mix(in srgb,var(--tone) 69%,white),var(--tone) 72%);color:white;box-shadow:inset 0 1px 2px #ffffff5c,inset 0 -2px 3px #0001,0 3px 6px #25210912;transition:transform .15s}
+.info:hover .pict{transform:translateY(-2px)}
+.title{font-size:18px;line-height:1.3;letter-spacing:-.02em;font-weight:650}
+.info:hover .title{color:var(--orange)}
+.desc,.platform{color:var(--muted);font-size:13px;display:block;margin-top:3px}
+.platform{font-size:11px;color:#73766e}
+.side{text-align:center;min-width:76px}
+.get,.btn{justify-content:center;border-radius:24px;font-weight:600;gap:6px}
+.get{color:var(--orange);background:#fff0e9;font-size:14px;min-height:33px;padding:6px 14px}
+.get:hover,.btn.main:hover{background:var(--orange);color:white}
+.size{margin-top:6px;display:block;font:11.5px/1.3 ui-monospace,monospace;color:var(--muted)}
+#empty{text-align:center;padding:76px 0}#empty p{margin:10px 0 20px;color:var(--muted)}
+footer{gap:20px;flex-wrap:wrap;color:var(--muted);padding:34px 0 42px;font-size:13px}
+footer :first-child{margin-right:auto}
+dialog{border:none;border-radius:23px;color:inherit;width:min(490px,94vw);padding:32px;max-height:89dvh;box-shadow:0 18px 100px #25150c30}
+dialog::backdrop{background:#231c175e}
+.close,.star{width:36px;height:36px;justify-content:center;border-radius:50%;color:#56564f}
+.close{position:absolute;right:16px;top:16px;background:var(--soft)}
+.star{margin-left:auto}.star[aria-pressed=true],#saved[aria-pressed=true]{color:var(--orange)}
+[aria-pressed=true] svg.heart{fill:currentColor}
+.dialog-head{gap:16px;margin:0 30px 20px 0}
+.dialog-head h2{font-size:25px;letter-spacing:-.02em}
+dialog p{margin:15px 0;line-height:1.75}
+.meta,.help,.facts,.link,details{font-size:13px;color:var(--muted)}
+.facts>div{padding:9px 0;border-top:1px solid var(--hair);gap:12px}.facts b{color:var(--ink);text-align:right}
+.help{background:var(--soft);padding:12px 15px;border-radius:10px}
+summary{cursor:pointer}code{word-break:break-all;display:block;padding:8px 0;user-select:all}
+.action{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
+.btn{font-size:14px;min-height:43px;background:var(--soft);padding:9px 18px}
+.btn:hover{background:#e9e9e2}.btn.main{color:white;background:var(--ink);flex:1}
+.link{display:inline-block;margin-top:18px;text-decoration:underline;text-underline-offset:3px}
+#rules h2{margin-bottom:20px}#rules h3{font-size:16px}#rules p{margin:5px 0 16px;color:var(--muted);font-size:14px}
+
+@media(max-width:1080px){#list{grid-template-columns:repeat(2,minmax(0,1fr))}.art{right:-4%}.find{width:52%}}
+@media(max-width:760px){.art{mask-image:linear-gradient(black 78%,transparent)}nav{gap:18px}.gh,#origin,kbd{display:none!important}header{height:65px}.logo{font-size:20px}.logo img{width:30px}
+.hero{padding:26px 22px 20px;border-radius:18px}.hero p{font-size:14px;margin:8px 0 23px}.art{right:-7%;height:85%;max-width:62%}.find{height:48px;width:100%}.line{margin-top:20px;gap:9px}.tabs{gap:2px}.tabs button{padding:7px 13px;font-size:14px}.tools{margin-left:auto;gap:8px}#list{column-gap:22px}article{min-height:107px}.info{grid-template-columns:51px auto;column-gap:12px}.pict{width:51px}.pict svg{width:31px}.desc{font-size:12px}.side{min-width:67px}.title{font-size:17px}}
+@media(max-width:660px){.trail{display:none}#list{grid-template-columns:1fr}.tabs,.tools{width:100%;justify-content:space-between}.tools{margin:4px 1px 0}.line{margin-bottom:0}.hero{padding:24px 17px 18px}.art{max-width:none;height:127px;right:-62px;top:1px}.hero p{font-size:13px;margin:9px 0 21px}.hero h1{font-size:33px}.hero p span{display:none}#policy{display:none}.find{gap:8px;padding:0 12px}.find input{font-size:16px}.tabs button{padding:6px 12px}article{min-height:102px}.info{grid-template-columns:56px auto;gap:14px}.pict{width:56px}footer{gap:12px}footer :first-child{width:100%}dialog{padding:24px}.dialog-head{gap:12px}.dialog-head h2{font-size:21px}}
+@media(max-width:375px){.art{right:-64px;height:109px}.tabs button{padding:6px 9px}.logo{font-size:18px}.hero h1{font-size:29px}.desc{font-size:11.5px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<header><a class="logo" href="../index.html"><img src="../mark.svg" alt="">LightRebuild</a>
+<nav><a id="origin" href="../index.html">项目主页</a><button id="saved" aria-pressed="false"><svg aria-hidden="true" class="heart" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 21 3.5 12A5.6 5.6 0 0 1 12 4.7 5.6 5.6 0 0 1 20.5 12Z"/></svg>我的收藏 <span id="favnum"></span></button><a class="gh" href="https://github.com/aicuc/LightRebuild">GitHub ↗</a></nav></header>
+<main>
+<section class="hero">
+<svg class="art" viewBox="0 0 640 270" aria-hidden="true">
+<defs>
+<g id="balloon" stroke-linecap="round" stroke-linejoin="round">
+<path d="M-22 93l7 28m37-28-7 28M0 94v27" stroke="#7d462b" stroke-width="2.2"/>
+<path d="M-18 119h36l-4 21h-28z" fill="#804027"/><path d="M-18 119H1l-1 21h-14z" fill="#ad6131"/>
+<path d="M-19 119h38" stroke="#573024" stroke-width="5"/>
+<path d="M-21 100C-35 70-83 42-83-7A83 75 0 0 1 83-7C83 42 35 70 21 100Z" fill="#f76427"/>
+<path d="M0-82C-62-82-85-13-55 37Q-31 75-18 100h13C-33 23-34-67 0-82" fill="#fff4d5"/>
+<path d="M0-82C62-82 85-13 55 37Q31 75 18 100H5C33 23 34-67 0-82" fill="#ffddaa"/>
+<path d="M0-82C20-74 25-43 24-13S15 75 5 100h-9C9 56 18-48 0-82" fill="#e64317"/>
+<path d="M83-7C83 42 35 70 21 100H-6C14 82 82 13 64-54Q83-33 83-7" fill="#c84417" opacity=".26"/>
+<path d="M-21 99h42" stroke="#b93e1c" stroke-width="6"/>
+</g>
+<g id="cloud" fill="#fffaf0"><path d="M0 0a22 22 0 0 1 30-19 36 36 0 0 1 68-7A27 27 0 0 1 134 0Z"/></g>
+</defs>
+<circle cx="445" cy="161" r="137" fill="#ffc277" opacity=".43"/>
+<path fill="#ffd098" d="M110 270 281 201l43 17 116-69 72 56 96-69 48 37v108Z"/>
+<path d="M190 270q140-76 238-43T640 182v88Z" fill="#f6ae72"/>
+<path d="M321 270q81-22 169-21t150-35v56" fill="#e47d45"/>
+<use href="#cloud" transform="translate(157 159) scale(.87)"/><use href="#cloud" transform="translate(489 109) scale(1.38)"/>
+<path class="trail" d="M49 222C292 236 243 36 162 74S268 185 357 131" fill="none" stroke="#d07b48" stroke-dasharray="6 7" stroke-width="1.6"/>
+<use href="#balloon" transform="translate(535 61) rotate(10) scale(.35)"/>
+<use href="#balloon" transform="translate(373 100) rotate(-9) scale(.99)"/>
+<use href="#cloud" transform="translate(399 198) scale(.61)"/>
+<path d="M255 38l6 6 10-6m-3 14 5 4 7-5m281 103 9 6 10-10" stroke="#8e4d28" fill="none" stroke-width="2.5" stroke-linecap="round"/>
+</svg>
+<h1>轻应用商店</h1>
+<p>每款应用都不超过 <b>100 MB</b><span>，按需取用。</span><button id="policy">上架标准</button></p>
+<label class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="search" type="search" aria-label="搜索应用" placeholder="搜索应用、功能或格式" autocomplete="off"><kbd>/</kbd></label>
+</section>
+<div class="line">
+<div class="tabs" role="group" aria-label="应用分类"><button aria-pressed="true">全部</button><button>办公</button><button>创作</button><button>日常</button><button>Mac 原生</button></div>
+<div class="tools"><span id="count" role="status"></span><select id="sort" aria-label="排序"><option value="rank">推荐排序</option><option value="size">体积从小到大</option><option value="title">按名称排序</option></select></div></div>
+<div id="list"></div>
+<noscript>请启用 JavaScript，或前往 <a href="../index.html">项目主页</a>。</noscript>
+<section id="empty" hidden><h2></h2><p></p><button class="btn" style="margin:auto" id="reset">查看全部应用</button></section>
+</main>
+<footer><span>LightRebuild　/　轻重构</span><button id="about">上架标准</button><a href="https://github.com/aicuc/LightRebuild/issues/new?template=idea.yml">提议新应用 ↗</a><a href="../index.html">项目主页 ↗</a></footer>
+<dialog id="rules" aria-labelledby="rule-title"><button class="close" aria-label="关闭">✕</button>
+<h2 id="rule-title">上架标准</h2>
+<h3>每款最多 100 MB</h3><p>下载文件和解压后的文件总大小都不能超过 100,000,000 字节。上架只收可直接使用的版本。未核验的外部安装包和纯源码项目保留在项目主页。</p>
+<h3>网页应用</h3><p>下载一个 HTML 文件即可。轻会需要联网，其余网页工具可以离线打开。文件大小不含浏览器、个人文件或缓存。</p>
+<h3>Mac 原生应用</h3><p>适用于 Apple Silicon 和 macOS 14 及以上。详情中可查看 ZIP 大小、解压后大小和 SHA-256 校验值。应用使用临时签名，未经 Apple 公证。</p>
+<h3>运行内存</h3><p>100 MB 限制针对应用文件。运行内存取决于设备、浏览器和处理的内容。</p><a class="link" href="https://github.com/aicuc/LightRebuild/blob/main/BENCHMARKS.md">查看内存实测 ↗</a>
+</dialog>
+<dialog id="detail" aria-labelledby="name">
+<button class="close" aria-label="关闭">✕</button>
+<div class="dialog-head"><span id="picture"></span><div><h2 id="name"></h2><div id="en" class="meta"></div></div><button class="star" aria-label="收藏"></button></div>
+<p id="description"></p><div class="facts"></div><p id="info" class="help"></p>
+<details><summary>查看 SHA-256 校验值</summary><code id="hash"></code></details>
+<div class="action"></div><a class="link" id="source">使用说明与源码 ↗</a>
+</dialog>
+
+<script>
+
+'use strict';
+const apps=[{"id":"write","title":"轻写","en":"Write","color":"#325fc1","group":"办公","desc":"打开 Word 文稿，编辑标题和段落，保留基本强调格式后另存为 DOCX。","format":"DOCX · HTML · TXT · PDF","icon":"M14 2H5a1 1 0 0 0-1 1v18a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8z M14 2v6h6M8 12h8m-8 4h6","bytes":15889,"sha256":"17158e541114d55818170a8c9bfce27d34adbc252803003932c4898ad83f1176","url":"../apps/write.html","label":"写作与文档排版","keywords":"Word WPS 文字 文档 笔记 写字","note":"DOCX 适合改正文和标题。表格会转成文字，图片、页眉和批注不保留。"},{"id":"slides","title":"轻演","en":"Slides","color":"#ce511f","group":"办公","desc":"按页提取 PPTX 文字，编辑提纲、切换配色，导出可编辑的演示文稿。","format":"PPTX · 放映 · PDF","icon":"M2 4h20M4 4v13h16V4M12 17v3m-4 2 4-2 4 2M9 13l3-4 3 2 2-3","bytes":19244,"sha256":"96c9df0368d9cc94ddc60732675d8ff81f6b54ddd75ab66317ab7f82a11f5dc3","url":"../apps/slides.html","label":"制作与放映幻灯片","keywords":"PowerPoint PPT Keynote 演讲 演示文稿 投影","note":"按原页序提取文字，另存时按当前主题重排，不保留原版式、图片和动画。"},{"id":"grid","title":"轻表","en":"Grid","color":"#147755","group":"办公","desc":"打开多张工作表，修改数据并重算基础公式，另存为 XLSX 或 CSV。","format":"XLSX · CSV · TSV · 公式","icon":"M3 4h18v16H3zM3 9h18M3 14.5h18M9 9v11m6-11v11","bytes":22178,"sha256":"06257a0600138035e55c749dbc31c986d9cc8f66951734170544c1083386d537","url":"../apps/grid.html","label":"表格计算与公式","keywords":"Excel WPS 表格 数据 统计 电子表格","note":"最多 32 张工作表，每张 2,000 行 × 26 列。复杂公式可能只保留缓存结果或文字。"},{"id":"pixel","title":"轻图","en":"Pixel","color":"#8147b9","group":"创作","desc":"打开 PSD 合成图、裁剪或调整亮度，另存为平面 PSD 或常用图片。","format":"PSD · PNG · JPEG · WebP","icon":"M3 4h18v16H3zM3 17l5-5 4 4 4-6 5 6M11 8a1.4 1.4 0 1 1-2.8 0 1.4 1.4 0 1 1 2.8 0","bytes":12471,"sha256":"bb084b66b06ac306d95d463202b817d9cba6c04d4de0865d7b668a4fb9aa35be","url":"../apps/pixel.html","label":"裁剪与调整图片","keywords":"PS Photoshop 修图 照片 缩小 压缩 美图","note":"图片最多 1,600 万像素。PSD 只读合成图，导出为白底平面图，不保留图层或透明度。"},{"id":"cut","title":"轻剪","en":"Cut","color":"#b43d68","group":"创作","desc":"标记起点和终点，预览并截取一段带原声或静音的短片。","format":"MP4 · 原编码截取","icon":"M9 6a3.3 3.3 0 1 1-6.6 0A3.3 3.3 0 0 1 9 6M9 18a3.3 3.3 0 1 1-6.6 0A3.3 3.3 0 0 1 9 18M8 8l13 12M8 16 21 4","bytes":14455,"sha256":"fdff5e4a823fc27559cf5ddf811d1f28afd448aa445c2194555ef1f3eeeaa138","url":"../apps/cut.html","label":"无损截取 MP4 片段","keywords":"剪映 Premiere 视频剪辑 裁剪 截视频 去片头","note":"适用于普通 H.264 MP4。输出可能包含选区外的关键帧或声音，请勿用于删除敏感内容。"},{"id":"LightClean","title":"轻舟清理","en":"LightClean","color":"#00758b","group":"Mac","desc":"查看缓存、日志和大文件的占用，逐项确认后移到废纸篓。","format":"macOS 14+ · Apple Silicon","asset":"LightClean-arm64.zip","bytes":476033,"icon":"M5 16 16 5a2.2 2.2 0 1 1 3 3L8 19M5 16l3 3-5 2zM4 4v6m-3-3h6m11 7v7m-3.5-3.5h7","unpacked":736883,"sha256":"8f077f20895b924f55b7732a3c4a296489647ceaa8e5495bae017e8ab53da013","url":"https://github.com/aicuc/LightRebuild/releases/download/v0.3.0/LightClean-arm64.zip","release":"v0.3.0","label":"查找缓存与大文件","keywords":"CleanMyMac 磁盘 空间 垃圾 清理 卸载","note":"确认路径和内容后再清理。默认将所选项目移入废纸篓。"},{"id":"HarborSSH","title":"Harbor SSH","en":"SSH","color":"#34445e","group":"Mac","desc":"在本机与服务器之间传文件，打开终端或直接编辑远端文本。","format":"macOS 14+ · Apple Silicon","asset":"HarborSSH-arm64.zip","bytes":1852616,"icon":"M2 4h20v16H2zM6 9l3 3-3 3m6 0h5","unpacked":3317698,"sha256":"074e96a696df2135b328e027c0006db4015f5f9312b878b7a4e2ff1dd16f45e5","url":"https://github.com/aicuc/LightRebuild/releases/download/v0.3.0/HarborSSH-arm64.zip","release":"v0.3.0","label":"终端与双栏文件传输","keywords":"SSH SFTP 服务器 远程连接 终端","note":"首次连接服务器时，请通过可信渠道核对主机指纹。"},{"id":"ClipHarbor","title":"拾贴","en":"ClipHarbor","color":"#966018","group":"Mac","desc":"按需记录复制过的文字和图片，用 ⌥⌘V 搜索并取回。","format":"macOS 14+ · Apple Silicon","asset":"ClipHarbor-arm64.zip","bytes":476328,"icon":"M8 5H4v17h16V5h-4M8 3h8v4H8zM8 12h8m-8 4h5","unpacked":730384,"sha256":"f1c7be602326fe9d147110c8f31c3da56c6f3ce4c0c1d16a682fa18a139e871f","url":"https://github.com/aicuc/LightRebuild/releases/download/v0.3.0/ClipHarbor-arm64.zip","release":"v0.3.0","label":"搜索剪贴板历史","keywords":"剪切板 复制 粘贴 收藏","note":"每次启动默认暂停。复制账号、密码等敏感内容前请暂停记录。"},{"id":"ServerKeeper","title":"望台","en":"ServerKeeper","color":"#48629b","group":"Mac","desc":"通过 SSH 查看 Linux 主机的负载、内存、磁盘和服务状态，无需安装远端代理。","format":"macOS 14+ · Apple Silicon","asset":"ServerKeeper-arm64.zip","bytes":474012,"icon":"M3 4h18v7H3zM3 14h18v7H3zM6 7.5h1M6 17.5h1M14 7.5h4m-4 10h4","unpacked":778831,"sha256":"536c2a0e5d57432c4ae502ee685929172e2df6f200814fbef81dd251f3e2cb8f","url":"https://github.com/aicuc/LightRebuild/releases/download/v0.3.0/ServerKeeper-arm64.zip","release":"v0.3.0","label":"查看服务器运行状态","keywords":"SSH Linux 监控 内存 运维 服务器","note":"通过 SSH 获取状态，不在远端安装代理。首次连接请核对指纹。"},{"id":"chapters","title":"视频章节","en":"Chapters","color":"#b34059","group":"创作","desc":"把时间戳笔记整理成可搜索的章节。填入 B 站视频网址，就能跳到对应位置。","format":"时间戳 · 搜索 · TXT","icon":"M3 5h18M3 12h4m4 0h10M3 19h4m4 0h10M4 10v4m0 3v4","bytes":7877,"sha256":"e5e0c266658db30ad7d50b2e99297e7630aad316e33d972526a3f00209cc2cd3","url":"../apps/chapters.html","label":"整理视频时间戳","keywords":"B站 哔哩哔哩 分段 视频 目录","note":"章节可离线整理。打开 B 站链接时需要联网。"},{"id":"trip","title":"出行备选","en":"Trip","color":"#16765c","group":"日常","desc":"行程临时有变？按开放情况、追加预算和时间，挑出还能去的地方。","format":"行程筛选 · TXT","planner":true,"icon":"M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13ZM15 9a3 3 0 1 1-6 0 3 3 0 0 1 6 0","bytes":9426,"sha256":"556a56c64f89739c0b3a635c1d7df1045065f9551209bd9cab5a0c58a5351a44","url":"../apps/trip.html","label":"筛选备选行程","keywords":"旅游 旅行 行程 攻略","note":"按你填写的预算和开放情况筛选，不查询实时天气或营业时间。"},{"id":"laptop","title":"电脑比价","en":"Laptop","color":"#4959ad","group":"日常","desc":"把维修、二手和换新放在一起，比较先付金额、净支出和等待时间。","format":"方案比较 · TXT","planner":true,"icon":"M4 4h16v13H4zM4 17l-2 3h20l-2-3M8 8h8m-8 4h4","bytes":9131,"sha256":"ace05f6038238b51d6f399a67bfe833ea1c7e2cb1779ca550774e9e81c061b28","url":"../apps/laptop.html","label":"比较买电脑的成本","keywords":"MacBook 买电脑 预算 维修 换新","note":"使用你输入的报价和维修费用计算，不抓取实时价格。"},{"id":"study","title":"考前练习","en":"Study","color":"#9a5924","group":"日常","desc":"输入每种题型的正确率和重要性，把今天的复习时间分成五分钟一轮的练习。","format":"时间分配 · TXT","planner":true,"icon":"M2 4q5-2 10 2 5-4 10-2v15q-5-2-10 2-5-4-10-2zM12 6v15","bytes":9075,"sha256":"88cf5bba6e2b6d5c84c8eee75f75e0ea82f1266373aac2e261729e2035ede54f","url":"../apps/study.html","label":"安排考前复习","keywords":"学习 复习 考试 时间 计划","note":"按正确率和重要性分配时间。关闭页面前请导出练习计划。"},{"id":"LightBrowse","title":"轻览","en":"LightBrowse","color":"#15698b","group":"Mac","desc":"一个窗口，一个地址栏。用系统 WebKit 打开网页或搜索，退出即结束临时会话。","format":"macOS 14+ · Apple Silicon","asset":"LightBrowse-arm64.zip","bytes":140277,"icon":"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 8l-3 5-5 3 3-5z","unpacked":268953,"sha256":"bd294d5da20dabba4d1b6f9a130debbe1d0d5574f00b35bc76e67abeb6e5b83d","url":"https://github.com/aicuc/LightRebuild/releases/download/v0.3.0/LightBrowse-arm64.zip","release":"v0.3.0","label":"单窗口网页浏览器","keywords":"Safari Chrome 浏览器 上网 搜索","note":"使用系统 WebKit。搜索词发送给必应，退出后不保留登录状态。"},{"id":"play","title":"轻播","en":"Play","color":"#146747","group":"日常","desc":"拖入本地视频连续播放，调倍速、加字幕，或开个画中画小窗。","format":"MP4 · WebM · SRT / VTT","icon":"M3 4h18v16H3zM10 8l6 4-6 4zM4 17h16","bytes":9418,"sha256":"2003c6cef083d1d2371085b97d92eedbe4f9d9ffb49efa4daa8d444db07cbe28","url":"../apps/play.html","label":"倍速播放与外挂字幕","keywords":"VLC 影音 视频 播放器 电影 字幕 画中画","note":"本地播放，格式支持取决于浏览器。可载入 SRT 或 VTT 字幕。"},{"id":"meet","title":"轻会","en":"Meet","color":"#275a96","group":"办公","desc":"邀请一人直连通话，可共享屏幕。多人会议可转到 Jitsi。","format":"需联网 · WebRTC · 双人直连","icon":"M3 6h12v12H3zM15 10l6-3v10l-6-3z","bytes":16684,"sha256":"591473d508945fdaf70a37192c1fd00f156f69df16e20fb3776220bb08113d91","url":"../apps/meet.html","label":"双人通话与屏幕共享","keywords":"Zoom 腾讯会议 飞书 线上会议 视频会议 语音","note":"请使用 HTTPS 页面，私下交换邀请和回复码。使用公共 STUN，无中继，部分网络可能无法接通。多人入口由 Jitsi 提供。"}], maxBytes=100000000, repo='https://github.com/aicuc/LightRebuild';
+const $=id=>document.getElementById(id), modal=$('detail'), star=modal.querySelector('.star');
+const rank=['write','grid','slides','pixel','cut','play','LightClean','LightBrowse','HarborSSH','meet','ClipHarbor','ServerKeeper','chapters','trip','laptop','study'];
+const tabs=[...document.querySelectorAll('.tabs button')];
+const collection='lightrebuild.store.favorites.v1';
+let filter=0, favoritesOnly=false, current=null, fav=new Set();
+try{
+  const values=JSON.parse(localStorage.getItem(collection)||'[]');
+  if(Array.isArray(values))fav=new Set(values.filter(v=>apps.some(a=>a.id===v)));
+}catch{}
+const mac=a=>a.group==='Mac';
+const size=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KiB':(n/1048576).toFixed(2)+' MiB';
+const valid=n=>Number.isSafeInteger(n)&&n>0&&n<=maxBytes;
+const visible=apps.filter(a=>valid(a.bytes)&&(!mac(a)||valid(a.unpacked)));
+const local=location.protocol==='file:';
+const offlineMeet=a=>a.id==='meet'&&local;
+const href=a=>offlineMeet(a)?'https://aicuc.github.io/LightRebuild/apps/meet.html':a.url;
+const sorted=a=>rank.includes(a.id)?rank.indexOf(a.id):rank.length;
+const platform=a=>mac(a)?'Mac 原生':a.id==='meet'?'网页 · 需联网':'网页 · 可离线';
+function node(tag,cls,text){
+  const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el;
+}
+function icon(a){
+  const wrap=node('span','pict');
+  wrap.style.setProperty('--tone',a.color);
+  wrap.innerHTML='<svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" aria-hidden="true"><path/></svg>';
+  wrap.firstChild.firstChild.setAttribute('d',a.icon);
+  return wrap;
+}
+function link(a,label,classes,download){
+  const l=node('a',classes,label);
+  l.href=download?a.url:href(a);l.setAttribute('aria-label',label+' '+a.title);
+  if(download)l.download=a.asset||a.id+'.html';
+  return l;
+}
+function render(){
+  const terms=$('search').value.trim().toLowerCase().split(/\s+/);
+  $('favnum').textContent=fav.size||'';
+  $('saved').setAttribute('aria-pressed',favoritesOnly);
+  tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===filter));
+  const list=visible.filter(a=>{
+    if(favoritesOnly&&!fav.has(a.id))return false;
+    if(filter&&!tabs[filter].textContent.startsWith(a.group))return false;
+    const keywords=[a.title,a.en,a.label,a.desc,a.format,a.group,a.keywords,platform(a)].join(' ').toLowerCase();
+    return terms.every(t=>t==='ps'?a.id==='pixel':keywords.includes(t));
+  });
+  const mode=$('sort').value;
+  list.sort((a,b)=>mode==='size'?a.bytes-b.bytes:mode==='title'?a.title.localeCompare(b.title,'zh-CN'):sorted(a)-sorted(b));
+  $('count').textContent=(favoritesOnly?'收藏中 · ':'')+list.length+' 款应用';
+  $('list').replaceChildren();
+  for(const a of list){
+    const card=node('article');card.dataset.id=a.id;
+    const info=node('button','info');info.setAttribute('aria-label','查看'+a.title+'详情');
+    const copy=node('span'),title=node('span','title',a.title);
+    if(fav.has(a.id)){const heart=node('span',null,' ♥');heart.style.color='var(--orange)';title.append(heart)}
+    copy.append(title,node('span','desc',a.label),node('span','platform',platform(a)));
+    info.append(icon(a),copy);
+    info.onclick=()=>openApp(a);
+    const side=node('div','side');
+    const button=mac(a)?node('button','get','获取'):link(a,'打开','get',false);
+    if(mac(a)){button.onclick=info.onclick;button.setAttribute('aria-label','获取 '+a.title)}
+    side.append(button,node('span','size',size(a.bytes)));
+    card.append(info,side);$('list').append(card);
+  }
+  $('empty').hidden=!!list.length;
+  const none=favoritesOnly&&!fav.size;
+  $('empty').querySelector('h2').textContent=none?'还没有收藏':'没有匹配的应用';
+  $('empty').querySelector('p').textContent=none?'点击应用名称，再点爱心，就能在这里找到它。':'换个关键词，或查看全部分类。';
+}
+function favoriteLabel(){
+  const yes=fav.has(current.id);
+  star.setAttribute('aria-pressed',yes);star.title=yes?'取消收藏':'收藏到本机';star.setAttribute('aria-label',star.title);
+}
+function openApp(a){
+  current=a;
+  $('picture').replaceChildren(icon(a));$('name').textContent=a.title;
+  $('en').textContent=a.en+' · '+platform(a);
+  $('description').textContent=a.desc;
+  const facts=modal.querySelector('.facts');facts.replaceChildren();
+  const rows=mac(a)?[['支持系统',a.format],['下载大小',size(a.bytes)+' · ZIP'],['解压后',size(a.unpacked)],['发布版本',a.release]]:
+    [['文件大小',size(a.bytes)+' · HTML'],['支持功能',a.format]];
+  for(const [key,value] of rows){
+    const row=node('div');row.append(node('span',null,key),node('b',null,value));facts.append(row);
+  }
+  $('hash').textContent=a.sha256;
+  modal.querySelector('details').open=false;
+  $('info').textContent=a.note+(mac(a)?' 使用临时签名，未经 Apple 公证，系统可能拦截首次启动。':'');
+  const actions=modal.querySelector('.action');actions.replaceChildren();
+  if(mac(a))actions.append(link(a,'下载 Mac 版 ↓','btn main',true));
+  else{
+    actions.append(link(a,local?(a.id==='meet'?'在线打开':'打开本地应用'):'打开应用','btn main',false));
+    if(!local&&a.id!=='meet')actions.append(link(a,'下载离线版 ↓','btn',true));
+  }
+  $('source').href=repo+(mac(a)?'/tree/main/mac/'+a.id:'/blob/main/src/'+a.id+(a.planner?'.js':'.html'));
+  $('source').textContent=mac(a)?'使用说明与源码 ↗':'查看源码 ↗';
+  favoriteLabel();modal.showModal();modal.scrollTop=0;
+}
+star.append($('saved').querySelector('svg').cloneNode(true));
+star.onclick=()=>{
+  if(fav.has(current.id))fav.delete(current.id);else fav.add(current.id);
+  try{localStorage.setItem(collection,JSON.stringify([...fav]))}
+  catch{$('info').textContent=current.note+' 浏览器未允许本地存储，收藏仅当次有效。'}
+  favoriteLabel();render();
+};
+function reset(only=false){filter=0;favoritesOnly=only;$('search').value='';$('sort').value='rank';render()}
+$('saved').onclick=()=>reset(!favoritesOnly);$('reset').onclick=()=>reset();
+$('policy').onclick=$('about').onclick=()=>$('rules').showModal();
+for(const d of document.querySelectorAll('dialog')){
+  d.querySelector('.close').onclick=()=>d.close();
+  d.onclick=e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()}};
+}
+modal.onclose=()=>{if(document.activeElement===document.body)($('list').querySelector('[data-id="'+current.id+'"] .info')||$('saved')).focus({preventScroll:true})};
+$('search').oninput=render;$('sort').onchange=render;
+tabs.forEach((b,i)=>b.onclick=()=>{filter=i;render()});
+document.addEventListener('keydown',e=>{
+  if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!document.querySelector('dialog[open]')&&document.activeElement!==$('search')){
+    e.preventDefault();$('search').focus();
+  }
+});
+render();
+</script>
+</html>

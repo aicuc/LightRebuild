@@ -13,7 +13,7 @@
 ## 修改单文件工具
 
 1. Fork 后从 main 创建分支。每次改一个任务，使用原生浏览器 API，避免联网依赖、跟踪器和动态执行用户输入。
-2. 修改 `src/<工具名>.html`。Office 压缩包读写在 `src/office.js`，格式转换分别在 `src/docx.js`、`src/pptx.js`、`src/xlsx.js` 和 `src/psd.js`。三款日常工具共用 `src/planner.html`，各自的字段与计算逻辑放在 `src/trip.js`、`src/laptop.js`、`src/study.js`。文件由 `<!-- script -->` 分隔界面与脚本，公共样式和文件读写在 `src/shell.html`。新增工具还需更新 `src/catalog.json`、`src/index.html` 的图标及 README。
+2. 修改 `src/<工具名>.html`。Office 压缩包读写在 `src/office.js`，格式转换分别在 `src/docx.js`、`src/pptx.js`、`src/xlsx.js` 和 `src/psd.js`。三款日常工具共用 `src/planner.html`，各自的字段与计算逻辑放在 `src/trip.js`、`src/laptop.js`、`src/study.js`。文件由 `<!-- script -->` 分隔界面与脚本，公共样式和文件读写在 `src/shell.html`。新增工具还需更新 `src/catalog.json`、`src/icons.json`、`src/store-info.json` 及 README。
 3. 运行下方命令，提交源码和生成的 `docs/`。构建会检查每款工具的 32 KiB 预算。如需调整，请在 PR 中给出用户收益和实测数据。
 4. 打开刚生成的文件，对离线工具断网验证打开、编辑、保存、重新打开。检查空文件、格式错误、取消和移动端宽度。说明是否测试了键盘操作。
 
@@ -50,6 +50,22 @@ cd mac/LightClean
 测试必须使用独立的临时目录、虚构连接或私有测试剪贴板。不要放宽清理路径、用户确认、主机指纹和敏感数据保护。Harbor SSH 的常规测试跳过需要本地 SSH 服务的用例，另见[专项测试](mac/HarborSSH/README.md)。轻览、轻舟清理、Harbor SSH、拾贴和望台构建完成后，在仓库根目录运行 `./scripts/package-mac.sh`。
 
 [拾影](mac/VideoDock) 的原站包和[轻盈代理](mac/LightProxy) 的第三方核心独立维护，构建前请阅读各自的依赖清单。不要提交 vendor、核心二进制、订阅配置或真实登录材料。
+
+## 应用上架
+
+商店由 `scripts/build.py` 生成，入口是 `docs/store/index.html`。在 `src/store-info.json` 为每个可用工具写一句用途、搜索词和使用限制。外部包和仅供构建的源码留在项目目录。
+
+下载文件及解压后所有文件合计必须分别不超过 100,000,000 字节，网页工具还保留 32 KiB 的单文件预算。普通构建无需联网。Mac 版本固定到已发布的 GitHub Release，商店不使用会随时间变化的 latest 链接。更新时先发布构建好的安装包，在目录中同步下载字节数，然后用真实版本号替换下例中的 v0.3.0。已上架的旧包未改变时保留原有记录。
+
+```sh
+python3 scripts/store.py --record v0.3.0 dist
+python3 scripts/store.py --verify
+python3 scripts/build.py
+python3 tests/store_test.py
+NODE_PATH="$deps/node_modules" node tests/store.cjs
+```
+
+`--record` 读取每个包并将下载字节数、解压字节数和 SHA-256 写入 `src/store-mac.json`。提交前必须用 `--verify` 从发布页重新下载比对。提交记录、详情、源文件和生成页面。请勿手写或猜测大小。
 
 ## 生成发布包
 

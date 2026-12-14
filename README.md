@@ -6,9 +6,17 @@
 
 这里用 AI 辅助开发，把这些常用操作重新做成独立的小工具。11 款网页工具中，10 款下载单个 HTML 就能断网用，轻会需要联网。另有 7 款 Mac 工具和 7 个独立作品。
 
-**[打开工具目录](https://aicuc.github.io/LightRebuild/)**　·　[更多作品](#更多作品)　·　[下载发布版](https://github.com/aicuc/LightRebuild/releases/latest)　·　[提议下一款](https://github.com/aicuc/LightRebuild/issues/new?template=idea.yml)　·　[参与开发](CONTRIBUTING.md)
+**[逛轻应用商店](https://aicuc.github.io/LightRebuild/store/)**　·　[全部项目](https://aicuc.github.io/LightRebuild/)　·　[更多作品](#更多作品)　·　[下载发布版](https://github.com/aicuc/LightRebuild/releases/latest)　·　[提议下一款](https://github.com/aicuc/LightRebuild/issues/new?template=idea.yml)　·　[参与开发](CONTRIBUTING.md)
 
 <br clear="right">
+
+## 轻应用商店
+
+[进入商店](https://aicuc.github.io/LightRebuild/store/) 后，可以搜应用名、文件格式或常用软件名，例如 Word、PS、剪映。点击应用图标查看详情、保存离线版或收藏。收藏只保存在当前浏览器。用键盘按 `/` 定位搜索框。
+
+**每款应用的下载文件和解压后文件总大小均不超过 100 MB**（100,000,000 字节）。网页只计算单个 HTML 文件，Mac 版同时核对 ZIP、解压后的文件大小和 SHA-256。限制不含操作系统、浏览器或用户数据。[运行内存单独测量](BENCHMARKS.md)。
+
+首批 16 款含 11 款网页应用及 5 款原生 Mac 应用。拾影 1.0.1 的压缩包约 92 MB，解压后约 143 MB。轻盈代理仅提供源码。两者继续保留在下面的项目目录中。
 
 ## 今天想完成什么？
 

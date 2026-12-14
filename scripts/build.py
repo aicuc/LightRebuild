@@ -1,13 +1,16 @@
 """Assemble zero-dependency HTML files and the public catalog."""
 from pathlib import Path
 import json
+from store import storefront
 
 root = Path(__file__).resolve().parents[1]
 src = root / 'src'
 docs = root / 'docs'
 (docs/'apps').mkdir(exist_ok=True, parents=True)
 apps = json.loads((src/'catalog.json').read_text())
+icons = json.loads((src/'icons.json').read_text())
 for app in apps:
+    app['icon'] = icons[app['id']]
     if app['group'] == 'Mac':
         continue
     name = app['id']
@@ -31,3 +34,5 @@ for app in apps:
     print(name, app['bytes'])
 if (src/'index.html').exists():
     (docs/'index.html').write_text((src/'index.html').read_text().replace('{{catalog}}',json.dumps(apps,ensure_ascii=False,indent=2)))
+
+storefront(apps, docs)

@@ -33,6 +33,7 @@ with zipfile.ZipFile(sys.argv[2], 'w', compression=zipfile.ZIP_DEFLATED, compres
                 raise SystemExit('Build path found in '+path.name)
             archive.write(path,path.relative_to(app.parent))
 PY
+  python3 scripts/store.py --audit "dist/$project-arm64.zip"
   mkdir -p "$stage/check/$project"
   ditto -x -k "dist/$project-arm64.zip" "$stage/check/$project"
   codesign --verify --deep --strict "$stage/check/$project/${app:t}"

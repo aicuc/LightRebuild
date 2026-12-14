@@ -69,13 +69,13 @@ footer{padding:26px 0 44px;border-top:1px solid var(--line);gap:16px;flex-wrap:w
 @media(max-width:650px){.links{grid-template-columns:1fr}.filters button{padding:6px 9px}.links a{gap:9px}}
 </style>
 <header><a href="./" class="brand"><img src="mark.svg" alt="">LightRebuild</a>
-<nav><a href="#tools">工具目录</a><a href="#more">更多作品</a><a href="https://github.com/aicuc/LightRebuild/blob/main/CONTRIBUTING.md">参与共建</a><a class="btn" href="https://github.com/aicuc/LightRebuild">GitHub ↗</a></nav></header>
+<nav><a href="store/index.html">轻应用商店</a><a href="#more">更多作品</a><a href="https://github.com/aicuc/LightRebuild/blob/main/CONTRIBUTING.md">参与共建</a><a class="btn" href="https://github.com/aicuc/LightRebuild">GitHub ↗</a></nav></header>
 <main>
 <section class="hero">
 <div><div class="kicker">轻重构 &nbsp; / &nbsp; OPEN SOURCE</div>
 <h1>把软件，<em>做轻。</em></h1>
 <p>用 AI 重新做一遍大软件里最常用的那一步。<br>写文稿、剪视频、看网页、开会议，每次只打开需要的工具。</p>
-<div class="actions"><a href="#tools" class="btn dark">浏览工具　↓</a><a class="btn" href="https://github.com/aicuc/LightRebuild/issues/new?template=idea.yml">＋ 提议下一款</a></div></div>
+<div class="actions"><a href="store/index.html" class="btn dark">进入应用商店　→</a><a class="btn" href="https://github.com/aicuc/LightRebuild/issues/new?template=idea.yml">＋ 提议下一款</a></div></div>
 <img src="flight.svg" alt="一架橙色纸飞机从层叠的软件窗口中飞出">
 </section>
 <section id="tools"><div class="section-title"><h2>工具目录<small id="count">18</small></h2>
@@ -98,26 +98,6 @@ footer{padding:26px 0 44px;border-top:1px solid var(--line);gap:16px;flex-wrap:w
 <footer><span>LightRebuild　/　MIT License</span><a href="https://github.com/aicuc/LightRebuild/releases">版本与校验值 ↗</a><a href="https://github.com/aicuc/LightRebuild/issues">问题与提案 ↗</a></footer>
 <script>
 const apps={{catalog}};
-const icons=[
-'M14 2H5a1 1 0 0 0-1 1v18a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8z M14 2v6h6M8 12h8m-8 4h6',
-'M2 4h20M4 4v13h16V4M12 17v3m-4 2 4-2 4 2M9 13l3-4 3 2 2-3',
-'M3 4h18v16H3zM3 9h18M3 14.5h18M9 9v11m6-11v11',
-'M3 4h18v16H3zM3 17l5-5 4 4 4-6 5 6M11 8a1.4 1.4 0 1 1-2.8 0 1.4 1.4 0 1 1 2.8 0',
-'M9 6a3.3 3.3 0 1 1-6.6 0A3.3 3.3 0 0 1 9 6M9 18a3.3 3.3 0 1 1-6.6 0A3.3 3.3 0 0 1 9 18M8 8l13 12M8 16 21 4',
-'M5 16 16 5a2.2 2.2 0 1 1 3 3L8 19M5 16l3 3-5 2zM4 4v6m-3-3h6m11 7v7m-3.5-3.5h7',
-'M2 4h20v16H2zM6 9l3 3-3 3m6 0h5',
-'M8 5H4v17h16V5h-4M8 3h8v4H8zM8 12h8m-8 4h5',
-'M3 4h18v7H3zM3 14h18v7H3zM6 7.5h1M6 17.5h1M14 7.5h4m-4 10h4',
-'M4 4h16v16H4zM10 8l6 4-6 4z',
-'M4 16a9 9 0 1 1 16 0M12 13l5-6M9 19h6M12 13v1',
-'M3 5h18M3 12h4m4 0h10M3 19h4m4 0h10M4 10v4m0 3v4',
-'M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13ZM15 9a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
-'M4 4h16v13H4zM4 17l-2 3h20l-2-3M8 8h8m-8 4h4',
-'M2 4q5-2 10 2 5-4 10-2v15q-5-2-10 2-5-4-10-2zM12 6v15',
-'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 8l-3 5-5 3 3-5z',
-'M3 4h18v16H3zM10 8l6 4-6 4zM4 17h16',
-'M3 6h12v12H3zM15 10l6-3v10l-6-3z'
-];
 const repo='https://github.com/aicuc/LightRebuild';
 const cards=document.getElementById('cards');
 function render(group){
@@ -130,7 +110,7 @@ function render(group){
     const card=document.createElement('article'),url='apps/'+a.id+'.html';
     card.className='card';card.style.setProperty('--tone',a.color);
     const size=a.bytes?(a.bytes<1048576?(a.bytes/1024).toFixed(1)+' KiB':(a.bytes/1048576).toFixed(2)+' MiB'):'源码版';
-    card.innerHTML=`<div class="top"><div class="icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[i]}"/></svg></div>
+    card.innerHTML=`<div class="top"><div class="icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${a.icon}"/></svg></div>
     <div><h3>${a.title}</h3><span class="sub">${a.en}</span></div><span class="size">${size}</span></div>
     <p>${a.desc}</p><div class="meta">${a.format}</div><div class="bottom">`+
     (a.group==='Mac'?

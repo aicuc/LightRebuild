@@ -1,0 +1,30 @@
+{
+  "tag": "v0.3.0",
+  "files": {
+    "LightClean-arm64.zip": {
+      "bytes": 476033,
+      "unpacked": 736883,
+      "sha256": "8f077f20895b924f55b7732a3c4a296489647ceaa8e5495bae017e8ab53da013"
+    },
+    "HarborSSH-arm64.zip": {
+      "bytes": 1852616,
+      "unpacked": 3317698,
+      "sha256": "074e96a696df2135b328e027c0006db4015f5f9312b878b7a4e2ff1dd16f45e5"
+    },
+    "ClipHarbor-arm64.zip": {
+      "bytes": 476328,
+      "unpacked": 730384,
+      "sha256": "f1c7be602326fe9d147110c8f31c3da56c6f3ce4c0c1d16a682fa18a139e871f"
+    },
+    "ServerKeeper-arm64.zip": {
+      "bytes": 474012,
+      "unpacked": 778831,
+      "sha256": "536c2a0e5d57432c4ae502ee685929172e2df6f200814fbef81dd251f3e2cb8f"
+    },
+    "LightBrowse-arm64.zip": {
+      "bytes": 140277,
+      "unpacked": 268953,
+      "sha256": "bd294d5da20dabba4d1b6f9a130debbe1d0d5574f00b35bc76e67abeb6e5b83d"
+    }
+  }
+}
