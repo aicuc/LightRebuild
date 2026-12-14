@@ -1,20 +1,38 @@
 #!/bin/zsh
-# Run on an Apple Silicon Mac after building each app in release mode.
+# Run on an Apple Silicon Mac after building all three apps in release mode.
 set -euo pipefail
 cd "${0:A:h}/.."
 mkdir -p dist
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
 for project in LightClean ClipHarbor HarborSSH; do
   apps=(mac/$project/dist/*.app)
   (( ${#apps} == 1 ))
-  app="$apps[1]"
-  codesign --verify --deep --strict "$app"
+  original="$apps[1]"
+  codesign --verify --deep --strict "$original"
+  app="$stage/${original:t}"
+  ditto --norsrc --noextattr --noqtn "$original" "$app"
   bin="$app/Contents/MacOS/$project"
   lipo -verify_arch arm64 "$bin"
-  # SwiftTerm includes its upstream debug path. Reject developer home paths.
-  if [[ "${GITHUB_ACTIONS:-}" != true ]] && strings "$bin" | grep -F "$HOME/" > /dev/null; then
-    echo "Local path found in $project" >&2
-    exit 1
-  fi
-  /usr/bin/ditto --norsrc --noextattr --noqtn -c -k --keepParent "$app" "dist/$project-arm64.zip"
-  unzip -tq "dist/$project-arm64.zip"
+  # Remove debug symbols (including absolute build paths), then sign the copy.
+  /usr/bin/strip -S -x "$bin"
+  codesign --force --sign - "$app"
+  codesign --verify --deep --strict "$app"
+  python3 - "$app" "dist/$project-arm64.zip" <<'PY'
+from pathlib import Path
+import sys, zipfile
+app = Path(sys.argv[1])
+with zipfile.ZipFile(sys.argv[2], 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+    for path in sorted(app.rglob('*')):
+        if path.is_symlink():
+            raise SystemExit('Unexpected symlink in application bundle')
+        if path.is_file():
+            if (str(Path.home())+'/').encode() in path.read_bytes():
+                raise SystemExit('Build path found in '+path.name)
+            archive.write(path,path.relative_to(app.parent))
+PY
+  mkdir -p "$stage/check/$project"
+  ditto -x -k "dist/$project-arm64.zip" "$stage/check/$project"
+  codesign --verify --deep --strict "$stage/check/$project/${app:t}"
+  test -x "$stage/check/$project/${app:t}/Contents/MacOS/$project"
 done
