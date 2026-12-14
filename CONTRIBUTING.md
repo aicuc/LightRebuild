@@ -28,6 +28,7 @@ node --test tests/source.test.cjs
 deps=$(mktemp -d)
 npm install --prefix "$deps" playwright-core
 NODE_PATH="$deps/node_modules" node tests/browser.cjs
+node --test tests/mp4.cjs
 ```
 
 ## 修改 Mac 工具
@@ -41,6 +42,10 @@ cd mac/LightClean
 ```
 
 测试必须使用独立的临时目录、虚构连接或私有测试剪贴板。不要放宽清理路径、用户确认、主机指纹和敏感数据保护。Harbor SSH 的常规测试跳过需要本地 SSH 服务的用例，另见[专项测试](mac/HarborSSH/README.md)。三款构建完成后，在仓库根目录运行 `./scripts/package-mac.sh`。
+
+## 生成发布包
+
+网页工具运行 `python3 scripts/build.py && python3 scripts/package-web.py`，输出在 `dist/`。维护者也可手动运行 [Build downloadable packages](https://github.com/aicuc/LightRebuild/actions/workflows/packages.yml) 在独立的 macOS 环境构建，得到三个应用压缩包、网页合集和 SHA-256 清单。工作流只生成构建产物，不会自动发布。
 
 ## 提交前
 

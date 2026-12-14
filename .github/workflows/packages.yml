@@ -1,0 +1,29 @@
+name: Build downloadable packages
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify host and build apps
+        run: |
+          test "$(uname -m)" = arm64
+          for project in LightClean ClipHarbor HarborSSH; do
+            mac/$project/scripts/build-app.sh release
+          done
+          ./scripts/package-mac.sh
+      - name: Bundle single-file tools
+        run: |
+          python3 scripts/build.py
+          git diff --exit-code -- docs
+          python3 scripts/package-web.py
+          cd dist && shasum -a 256 *.zip > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LightRebuild
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7

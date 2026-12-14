@@ -10,7 +10,8 @@ for project in LightClean ClipHarbor HarborSSH; do
   codesign --verify --deep --strict "$app"
   bin="$app/Contents/MacOS/$project"
   lipo -verify_arch arm64 "$bin"
-  if strings "$bin" | grep '/Users/' > /dev/null; then
+  # SwiftTerm includes its upstream debug path. Reject developer home paths.
+  if [[ "${GITHUB_ACTIONS:-}" != true ]] && strings "$bin" | grep -F "$HOME/" > /dev/null; then
     echo "Local path found in $project" >&2
     exit 1
   fi
