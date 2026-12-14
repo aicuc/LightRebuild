@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tool: [LightClean, ClipHarbor, HarborSSH]
+        tool: [LightClean, ClipHarbor, HarborSSH, ServerKeeper, VideoDock]
     steps:
       - uses: actions/checkout@v4
       - run: ./scripts/test.sh

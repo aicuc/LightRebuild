@@ -5,7 +5,8 @@ const vm=require('node:vm');
 const apps=require('../src/catalog.json');
 for(const app of apps){
  test(app.id,()=>{
-   if(app.asset){
+   if(app.group==='Mac'){
+     assert.equal([app.asset,app.external,app.sourceOnly].filter(Boolean).length,1);
      assert(fs.existsSync('mac/'+app.id+'/scripts/test.sh'));
      return;
    }
@@ -28,4 +29,14 @@ test('CSV quoting, calculations, cycles and limits',()=>{
   assert.equal(run("rows=[['=B1','=A1']];evaluator()(0,0)"),'#ERROR!');
   assert.equal(run("rows=[['=1+3*(4-2)']];evaluator()(0,0)"),7);
   assert.equal(run("rows=[['=1/0']];evaluator()(0,0)"),'#ERROR!');
+});
+test('daily tools keep constraints and budgets',()=>{
+ const run=(name,limits,rows)=>{
+   const source=fs.readFileSync('src/'+name+'.js','utf8');
+   return vm.runInNewContext(source+'\ncalculate(limits,rows)',{limits,rows},{timeout:1000});
+ };
+ assert.match(run('trip',[80,120,'仅室内'],[['甲',1,10,'室外','已开放'],['乙',2,20,'室内','已开放']])[0],/^乙/);
+ assert.match(run('laptop',[1000,2],[['甲',1200,1100,1],['乙',800,100,1]])[0],/^乙 · 700.00/);
+ assert.equal(run('study',[37],[['甲',80,3],['乙',25,1]]).at(-1),'已安排 35 分钟，剩余 2 分钟');
+ assert.equal(run('study',[30],[['全对',100,1]]).at(-1),'已安排 0 分钟，剩余 30 分钟');
 });

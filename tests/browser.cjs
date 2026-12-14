@@ -32,14 +32,29 @@ async function test(){
  }
  if(fs.existsSync('docs/index.html')){
    await page.goto(base+'index.html');await page.waitForSelector('.card');
-   assert.equal(await page.locator('.card').count(),8);
+   assert.equal(await page.locator('.card').count(),15);
    await page.screenshot({path:tmp+'/home.png',fullPage:true});
    await page.getByRole('button',{name:'Mac 原生'}).click();
-   assert.equal(await page.locator('.card:visible').count(),3);
+   assert.equal(await page.locator('.card:visible').count(),6);
    await page.setViewportSize({width:390,height:844});await page.reload();
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    await page.screenshot({path:tmp+'/phone.png'});await page.setViewportSize({width:1340,height:920});
  }
+ for(const [tool,expected] of [['trip','可安排'],['laptop','780.00'],['study','已安排 90 分钟']]){
+   await load(tool);
+   assert((await page.innerText('#lines')).includes(expected));
+   await click('add');assert(await page.isDisabled('#save'));
+   await page.locator('.entry button').last().click();
+   const file=await download('save',tool+'.txt');
+   assert(fs.readFileSync(file,'utf8').includes(expected));
+ }
+ await load('chapters');
+ await page.fill('#notes','1:20 访谈\n00:00 开头');
+ await page.fill('#link','https://www.bilibili.com/video/BV1234567890/?p=2');
+ assert.equal(await page.locator('#results a').last().getAttribute('href'),'https://www.bilibili.com/video/BV1234567890/?p=2&t=80');
+ await page.fill('#search','访谈');assert.equal(await page.locator('#results a').count(),1);
+ assert.equal(fs.readFileSync(await download('save','chapters.txt'),'utf8'),'00:00 开头\n01:20 访谈');
+ await page.fill('#notes','00:00 一\n00:00 二');assert(await page.isDisabled('#save'));
  await load('write');
  await page.fill('#paper','海岸笔记 <一>');
  await page.keyboard.press('ControlOrMeta+a');await page.click('[data-cmd=bold]');

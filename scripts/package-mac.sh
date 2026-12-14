@@ -1,11 +1,11 @@
 #!/bin/zsh
-# Run on an Apple Silicon Mac after building all three apps in release mode.
+# Run on an Apple Silicon Mac after building the four bundled apps in release mode.
 set -euo pipefail
 cd "${0:A:h}/.."
 mkdir -p dist
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-for project in LightClean ClipHarbor HarborSSH; do
+for project in LightClean ClipHarbor HarborSSH ServerKeeper; do
   apps=(mac/$project/dist/*.app)
   (( ${#apps} == 1 ))
   original="$apps[1]"

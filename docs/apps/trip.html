@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob: data:; media-src blob:; base-uri 'none'; form-action 'none'">
+<title>出行备选 · LightRebuild</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#202321;--accent:#16765c;--line:#deded8;--tint:color-mix(in srgb,var(--accent) 8%,white);font:15px/1.65 'Avenir Next','PingFang SC','Microsoft YaHei',sans-serif;color:var(--ink);background:#f6f6f2}
+body{margin:0}
+header,.bar,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header{padding:14px 4vw;background:white;border-bottom:1px solid var(--line);gap:16px}
+header a{font:bold 16px 'Trebuchet MS',sans-serif;color:inherit;text-decoration:none}
+header a:before{content:"";display:inline-block;width:17px;height:16px;background:#ed5725;clip-path:polygon(23% 0,65% 0,39% 68%,100% 68%,87% 100%,0 100%);margin-right:6px}
+header strong{border-left:1px solid var(--line);padding-left:16px;color:var(--accent);font-size:18px}
+header small{margin-left:auto}
+small,p,output{color:#60635f;font-size:13px}
+main{margin:22px auto;width:min(94%,1120px)}
+.bar{margin-bottom:18px}
+button,select,input,textarea{font:inherit;color:inherit;accent-color:var(--accent)}
+button,select,input:not([type=range]){background:white;border:1px solid #d6d8d3;border-radius:7px;padding:6px 13px}
+button,select{cursor:pointer;font-weight:550}
+button:hover,button:focus-visible{background:var(--tint);color:var(--accent);border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);color:white;border-color:var(--accent)}
+button.primary:hover{filter:brightness(.9)}
+.push{margin-left:auto}
+.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:22px}
+textarea{width:100%;padding:16px;border:1px solid var(--line);border-radius:10px;resize:vertical}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+output{display:block;margin:12px 0;overflow-wrap:anywhere}
+.empty{padding:10vh 5vw;text-align:center;border:1px dashed #bbbeb8;border-radius:16px;background:white}
+h1,h2{line-height:1.35;letter-spacing:-.03em}
+@media(max-width:620px){header small{display:none}.push{margin-left:0}.panel{padding:14px}button,select{font-size:14px}main{margin:15px auto}}
+@media print{header,.bar,output,.noPrint{display:none!important}body,:root{background:white}main{margin:0;width:100%}.panel{border:0;padding:0}}
+</style>
+<header><a id="home" href="../index.html">LightRebuild</a><strong>出行备选</strong><small>本机处理 · 关闭前请导出</small></header>
+<main><style>
+main{max-width:990px}h1{font-size:28px;margin:0}h2{font-size:19px}
+.split{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(235px,1fr);gap:16px}
+label{font-size:13px;color:#565e55;display:grid;gap:4px;min-width:0}
+input,select{min-width:0;width:100%;font-size:15px;color:var(--ink)}
+.fields{display:grid;gap:9px;grid-template-columns:repeat(auto-fit,minmax(102px,1fr))}
+.entry{margin:18px 0;padding-top:16px;border-top:1px solid var(--line)}
+.entry .row{margin-bottom:9px}.entry .row label{flex:1}.entry button{align-self:end}
+#result{align-self:start;background:var(--tint);border-color:transparent}
+#result h2{margin-top:0}#lines div{padding:13px 0;border-top:1px solid #0002;white-space:pre-line;overflow-wrap:anywhere}
+#lines div:first-line{color:var(--accent);font-weight:700}
+@media(max-width:740px){.split{display:flex;flex-direction:column}#result{width:100%}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div class="bar"><h1 id="headline"></h1><button id="reset" class="push">恢复示例</button><button class="primary" id="save">导出 TXT</button></div>
+<div class="split"><div class="panel">
+<div id="limits" class="fields"></div><div id="items"></div><button id="add">＋ 添加一项</button>
+</div>
+<aside class="panel" id="result"><h2 id="summary"></h2><div id="lines" aria-live="polite"></div><p id="hint"></p></aside></div>
+<output id="status" role="status"></output></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), say=message=>$('status').textContent=message;
+if(location.protocol==='file:') $('home').href='https://aicuc.github.io/LightRebuild/';
+function download(blob,name){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+function saveText(text,name,type='text/plain'){
+  download(new Blob([text],{type:type+';charset=utf-8'}),name);
+}
+function pick(accept,handle){
+  const input=document.createElement('input');
+  input.type='file';input.accept=accept;
+  input.onchange=async()=>{
+    const f=input.files[0];if(!f)return;
+    try{await handle(f)}catch(e){say(e.message||'无法打开该文件')}
+  };
+  input.click();
+}
+let dirty=false;
+addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+const replaceOK=()=>!dirty||confirm('当前编辑尚未导出，确定替换吗？');
+
+const config={
+  title:'出行备选',summary:'可行方案优先',
+  limits:[['追加预算（元）',1000000,150],['可用时间（分钟）',10080,120],['场地要求',['不限','仅室内'],'不限']],
+  fields:[['目的地','text'],['追加费用（元）',1000000],['耗时（分钟）',10080],['场地',['室内','室外']],['开放情况',['已开放','待核实','已关闭']]],
+  demo:[['市立博物馆',35,90,'室内','已开放'],['湖畔栈道',0,75,'室外','待核实'],['山顶缆车',185,130,'室外','已关闭']],
+  hint:'开放情况由你填写。先排除不符合条件的地点，再按费用和耗时排序。'
+};
+function calculate([budget,time,setting],items){
+  return items.map(([name,cost,mins,place,state])=>{
+    const reasons=[];
+    if(state==='已关闭')reasons.push('已关闭');
+    if(cost>budget)reasons.push('超出预算');
+    if(mins>time)reasons.push('时间不足');
+    if(setting==='仅室内'&&place==='室外')reasons.push('非室内');
+    const rank=reasons.length?2:state==='待核实'?1:0;
+    return {rank,cost,mins,text:name+' · '+['可安排','先确认开放','排除'][rank]+'\n'+cost+' 元 / '+mins+' 分钟 / '+place+(reasons.length?'\n'+reasons.join('、'):'')};
+  }).sort((a,b)=>a.rank-b.rank||a.cost-b.cost||a.mins-b.mins).map(item=>item.text);
+}
+
+const entries=[];
+function field(parent,[title,spec,min=0],value){
+  const label=document.createElement('label');label.textContent=title;
+  const choices=Array.isArray(spec);
+  const control=document.createElement(choices?'select':'input');
+  if(choices){
+    for(const text of spec)control.add(new Option(text,text));
+  }else if(spec==='text'){control.maxLength=80}
+  else{control.type='number';control.min=min;control.max=spec;control.step=title.includes('元')?'0.01':'1'}
+  control.required=true;control.value=value??(choices?spec[0]:'');
+  label.append(control);parent.append(label);return control;
+}
+const limits=config.limits.map(([title,spec,value,min])=>field($('limits'),[title,spec,min],value));
+function add(values=[]){
+  const item=document.createElement('div');item.className='entry';
+  const top=document.createElement('div');top.className='row';
+  const grid=document.createElement('div');grid.className='fields';
+  const controls=config.fields.map((spec,i)=>field(i?grid:top,spec,values[i]));
+  const remove=document.createElement('button');remove.textContent='删除';
+  remove.onclick=()=>{entries.splice(entries.indexOf(controls),1);item.remove();changed()};
+  top.append(remove);item.append(top,grid);$('items').append(item);entries.push(controls);
+  return controls[0];
+}
+function read(el){return el.type==='number'?el.valueAsNumber:el.value.trim()}
+function refresh(){
+  $('add').disabled=entries.length>=40;
+  $('lines').replaceChildren();
+  const bad=[...limits,...entries.flat()].find(el=>!el.checkValidity()||!el.value.trim());
+  $('save').disabled=!!bad||!entries.length;
+  if(bad||!entries.length){
+    $('summary').textContent=bad?'请补全或修正输入':'先添加一个选项';
+    say(bad?bad.parentNode.firstChild.data+' · '+(bad.validationMessage||'不能为空'):'');return;
+  }
+  const lines=calculate(limits.map(read),entries.map(row=>row.map(read)));
+  $('summary').textContent=config.summary;
+  for(const text of lines){const div=document.createElement('div');div.textContent=text;$('lines').append(div)}
+  say('已实时更新 · 数据仅保留在本页，示例可替换。');
+}
+function changed(){dirty=true;refresh()}
+$('items').oninput=$('limits').oninput=changed;
+$('add').onclick=()=>{add().focus();changed()};
+$('reset').onclick=()=>{if(replaceOK()){dirty=false;$('items').replaceChildren();entries.length=0;
+  limits.forEach((el,i)=>el.value=config.limits[i][2]);config.demo.forEach(row=>add(row));refresh()}};
+$('save').onclick=()=>{
+  const lines=[config.title,limits.map((el,i)=>config.limits[i][0]+' '+read(el)).join(' / '),
+    ...entries.map(row=>row.map((el,i)=>config.fields[i][0]+' '+read(el)).join(' / ')),config.summary,
+    ...Array.from($('lines').children,el=>el.textContent)];
+  saveText(lines.join('\n\n'),config.title+'.txt');dirty=false;
+};
+$('headline').textContent=config.title;$('hint').textContent=config.hint;$('reset').click();
+
+</script>
+</html>

@@ -5,3 +5,5 @@ node_modules/
 *.log
 .env*
 .swiftpm/
+mac/VideoDock/vendor/
+mac/LightProxy/Resources/mihomo

@@ -1,0 +1,64 @@
+<style>
+main{max-width:960px}h1{font-size:28px;margin:0}
+#board{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+input{width:100%;min-width:0}textarea{margin-top:14px;min-height:330px;line-height:1.9}
+#results>div{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+time,a{color:var(--accent);font:bold 15px/1.65 monospace;white-space:nowrap}
+#errors{white-space:pre-line;color:#ac3915}
+@media(max-width:670px){#board{grid-template-columns:1fr}textarea{min-height:190px}}
+</style>
+<div class="bar"><h1>视频章节</h1><button id="reset" class="push">恢复示例</button><button id="save" class="primary">导出章节 TXT</button></div>
+<div id="board"><section class="panel">
+<input id="link" type="url" placeholder="可选 · 粘贴 B 站视频完整网址" aria-label="视频网址">
+<textarea id="notes" aria-label="时间戳笔记" placeholder="每行输入时间戳和标题"></textarea>
+<p>每行写分:秒或时:分:秒，再空一格写标题。只有点击时间链接时才会打开 B 站。</p></section>
+<section class="panel"><input type="search" id="search" placeholder="搜索章节标题" aria-label="搜索章节"><p id="errors"></p><div id="results"></div></section></div>
+<!-- script -->
+let chapters=[];
+function videoLink(text){
+  if(!text)return null;
+  try{
+    const u=new URL(text);
+    if(!/^https?:$/.test(u.protocol)||!['www.bilibili.com','bilibili.com','m.bilibili.com'].includes(u.hostname)||u.username||u.password||u.port)return null;
+    const match=u.pathname.match(/^\/video\/(BV[a-zA-Z0-9]{10}|av\d+)\/?$/);
+    if(!match)return null;
+    const url=new URL('https://www.bilibili.com/video/'+match[1]+'/');
+    const part=u.searchParams.get('p');if(/^[1-9]\d*$/.test(part))url.searchParams.set('p',part);
+    return url;
+  }catch{return null}
+}
+function parseNotes(text){
+  const result=[],errors=[],used=new Set();
+  for(const [i,line] of text.split(/\r?\n/).entries()){
+    if(!line.trim())continue;
+    const m=line.trim().match(/^(\d{1,5}[:：]\d\d(?:[:：]\d\d)?)(?:\s*[|｜]\s*|\s+)(.+)$/);
+    const parts=m?.[1].split(/[:：]/).map(Number);
+    if(!parts||parts.slice(1).some(v=>v>=60)){errors.push('第 '+(i+1)+' 行需要有效时间和标题');continue}
+    const sec=parts.reduce((v,n)=>v*60+n,0);
+    if(used.has(sec)){errors.push('第 '+(i+1)+' 行的时间重复');continue}
+    used.add(sec);
+    const pad=n=>String(n).padStart(2,'0');
+    const stamp=(sec>=3600?pad(Math.floor(sec/3600))+':':'')+pad(Math.floor(sec/60)%60)+':'+pad(sec%60);
+    result.push({sec,stamp,title:m[2]});
+  }
+  return {result:result.sort((a,b)=>a.sec-b.sec),errors};
+}
+function render(){
+  const parsed=parseNotes($('notes').value),input=$('link').value.trim(),url=videoLink(input);
+  chapters=parsed.result;
+  if(input&&!url)parsed.errors.push('请使用完整 B 站视频网址，或清空网址');
+  $('errors').textContent=parsed.errors.join('\n');$('save').disabled=!chapters.length||!!parsed.errors.length;
+  const list=$('results');list.replaceChildren();
+  const q=$('search').value.toLowerCase().trim();
+  for(const item of chapters.filter(x=>x.title.toLowerCase().includes(q))){
+    const row=document.createElement('div'),label=document.createElement(url?'a':'time');
+    if(url){url.searchParams.set('t',item.sec);label.href=url.href;label.target='_blank';label.rel='noopener noreferrer'}
+    label.textContent=item.stamp;const title=document.createElement('span');title.textContent=item.title;
+    row.append(label,title);list.append(row);
+  }
+  say('显示 '+list.childElementCount+' / '+chapters.length+' 个章节。导出包含全部章节。');
+}
+$('notes').oninput=$('link').oninput=()=>{dirty=true;render()};$('search').oninput=render;
+$('reset').onclick=()=>{if(!replaceOK())return;$('notes').value='00:00 开场\n03:20 海边的早市\n12:45 渔船返航\n16:00 片尾';$('search').value=$('link').value='';dirty=false;render()};
+$('save').onclick=()=>{saveText(chapters.map(x=>x.stamp+' '+x.title).join('\n'),'视频章节.txt');dirty=false};
+$('reset').click();

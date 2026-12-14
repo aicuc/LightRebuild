@@ -1,0 +1,70 @@
+<style>
+main{max-width:990px}h1{font-size:28px;margin:0}h2{font-size:19px}
+.split{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(235px,1fr);gap:16px}
+label{font-size:13px;color:#565e55;display:grid;gap:4px;min-width:0}
+input,select{min-width:0;width:100%;font-size:15px;color:var(--ink)}
+.fields{display:grid;gap:9px;grid-template-columns:repeat(auto-fit,minmax(102px,1fr))}
+.entry{margin:18px 0;padding-top:16px;border-top:1px solid var(--line)}
+.entry .row{margin-bottom:9px}.entry .row label{flex:1}.entry button{align-self:end}
+#result{align-self:start;background:var(--tint);border-color:transparent}
+#result h2{margin-top:0}#lines div{padding:13px 0;border-top:1px solid #0002;white-space:pre-line;overflow-wrap:anywhere}
+#lines div:first-line{color:var(--accent);font-weight:700}
+@media(max-width:740px){.split{display:flex;flex-direction:column}#result{width:100%}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div class="bar"><h1 id="headline"></h1><button id="reset" class="push">恢复示例</button><button class="primary" id="save">导出 TXT</button></div>
+<div class="split"><div class="panel">
+<div id="limits" class="fields"></div><div id="items"></div><button id="add">＋ 添加一项</button>
+</div>
+<aside class="panel" id="result"><h2 id="summary"></h2><div id="lines" aria-live="polite"></div><p id="hint"></p></aside></div>
+<!-- script -->
+{{config}}
+const entries=[];
+function field(parent,[title,spec,min=0],value){
+  const label=document.createElement('label');label.textContent=title;
+  const choices=Array.isArray(spec);
+  const control=document.createElement(choices?'select':'input');
+  if(choices){
+    for(const text of spec)control.add(new Option(text,text));
+  }else if(spec==='text'){control.maxLength=80}
+  else{control.type='number';control.min=min;control.max=spec;control.step=title.includes('元')?'0.01':'1'}
+  control.required=true;control.value=value??(choices?spec[0]:'');
+  label.append(control);parent.append(label);return control;
+}
+const limits=config.limits.map(([title,spec,value,min])=>field($('limits'),[title,spec,min],value));
+function add(values=[]){
+  const item=document.createElement('div');item.className='entry';
+  const top=document.createElement('div');top.className='row';
+  const grid=document.createElement('div');grid.className='fields';
+  const controls=config.fields.map((spec,i)=>field(i?grid:top,spec,values[i]));
+  const remove=document.createElement('button');remove.textContent='删除';
+  remove.onclick=()=>{entries.splice(entries.indexOf(controls),1);item.remove();changed()};
+  top.append(remove);item.append(top,grid);$('items').append(item);entries.push(controls);
+  return controls[0];
+}
+function read(el){return el.type==='number'?el.valueAsNumber:el.value.trim()}
+function refresh(){
+  $('add').disabled=entries.length>=40;
+  $('lines').replaceChildren();
+  const bad=[...limits,...entries.flat()].find(el=>!el.checkValidity()||!el.value.trim());
+  $('save').disabled=!!bad||!entries.length;
+  if(bad||!entries.length){
+    $('summary').textContent=bad?'请补全或修正输入':'先添加一个选项';
+    say(bad?bad.parentNode.firstChild.data+' · '+(bad.validationMessage||'不能为空'):'');return;
+  }
+  const lines=calculate(limits.map(read),entries.map(row=>row.map(read)));
+  $('summary').textContent=config.summary;
+  for(const text of lines){const div=document.createElement('div');div.textContent=text;$('lines').append(div)}
+  say('已实时更新 · 数据仅保留在本页，示例可替换。');
+}
+function changed(){dirty=true;refresh()}
+$('items').oninput=$('limits').oninput=changed;
+$('add').onclick=()=>{add().focus();changed()};
+$('reset').onclick=()=>{if(replaceOK()){dirty=false;$('items').replaceChildren();entries.length=0;
+  limits.forEach((el,i)=>el.value=config.limits[i][2]);config.demo.forEach(row=>add(row));refresh()}};
+$('save').onclick=()=>{
+  const lines=[config.title,limits.map((el,i)=>config.limits[i][0]+' '+read(el)).join(' / '),
+    ...entries.map(row=>row.map((el,i)=>config.fields[i][0]+' '+read(el)).join(' / ')),config.summary,
+    ...Array.from($('lines').children,el=>el.textContent)];
+  saveText(lines.join('\n\n'),config.title+'.txt');dirty=false;
+};
+$('headline').textContent=config.title;$('hint').textContent=config.hint;$('reset').click();

@@ -4,7 +4,7 @@ const {execFileSync}=require('node:child_process');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path');
 (async()=>{
-  for(const name of ['blank','write','slides','grid','pixel','cut']){
+  for(const name of ['blank',...require('../src/catalog.json').filter(app=>app.group!=='Mac').map(app=>app.id)]){
     const browser=await chromium.launch({channel:'chrome',args:['--disable-extensions','--disable-features=SpareRendererForSitePerProcess']});
     try{
       const root=await browser.newBrowserCDPSession();

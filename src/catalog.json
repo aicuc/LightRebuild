@@ -6,5 +6,12 @@
  {"id":"cut","title":"轻剪","en":"Cut","color":"#b43d68","group":"创作","desc":"标记起点和终点，预览并截取一段带原声或静音的短片。","format":"MP4 · 原编码截取"},
  {"id":"LightClean","title":"轻舟清理","en":"LightClean","color":"#00758b","group":"Mac","desc":"查看缓存、日志和大文件的占用，逐项确认后移到废纸篓。","format":"macOS 14+ · Apple Silicon","asset":"LightClean-arm64.zip","bytes":476033},
  {"id":"HarborSSH","title":"Harbor SSH","en":"SSH","color":"#34445e","group":"Mac","desc":"在本机与服务器之间传文件，打开终端或直接编辑远端文本。","format":"macOS 14+ · Apple Silicon","asset":"HarborSSH-arm64.zip","bytes":1852616},
- {"id":"ClipHarbor","title":"拾贴","en":"ClipHarbor","color":"#966018","group":"Mac","desc":"按需记录复制过的文字和图片，用 ⌥⌘V 搜索并取回。","format":"macOS 14+ · Apple Silicon","asset":"ClipHarbor-arm64.zip","bytes":476328}
+ {"id":"ClipHarbor","title":"拾贴","en":"ClipHarbor","color":"#966018","group":"Mac","desc":"按需记录复制过的文字和图片，用 ⌥⌘V 搜索并取回。","format":"macOS 14+ · Apple Silicon","asset":"ClipHarbor-arm64.zip","bytes":476328},
+ {"id":"ServerKeeper","title":"望台","en":"ServerKeeper","color":"#48629b","group":"Mac","desc":"通过 SSH 查看 Linux 主机的负载、内存、磁盘和服务状态，无需安装远端代理。","format":"macOS 14+ · Apple Silicon","asset":"ServerKeeper-arm64.zip","bytes":474012},
+ {"id":"VideoDock","title":"拾影","en":"VideoDock","color":"#a23e5c","group":"Mac","desc":"粘贴有权保存的视频链接，选择画质，下载到本机后播放。含第三方媒体工具。","format":"macOS 14+ · Apple Silicon · 原站","external":"https://tools.aihhhh.cn/downloads/VideoDock-1.0.1-arm64.zip","bytes":92191281},
+ {"id":"LightProxy","title":"轻盈代理","en":"LightProxy","color":"#1b7862","group":"Mac","desc":"在 Mac 菜单栏查看网络速率、切换代理分组。需自行准备 Mihomo 核心。","format":"macOS 14+ · 需自行构建","sourceOnly":true},
+ {"id":"chapters","title":"视频章节","en":"Chapters","color":"#b34059","group":"创作","desc":"把时间戳笔记整理成可搜索的章节。填入 B 站视频网址，就能跳到对应位置。","format":"时间戳 · 搜索 · TXT"},
+ {"id":"trip","title":"出行备选","en":"Trip","color":"#16765c","group":"日常","desc":"行程临时有变？按开放情况、追加预算和时间，挑出还能去的地方。","format":"行程筛选 · TXT","planner":true},
+ {"id":"laptop","title":"电脑比价","en":"Laptop","color":"#4959ad","group":"日常","desc":"把维修、二手和换新放在一起，比较先付金额、净支出和等待时间。","format":"方案比较 · TXT","planner":true},
+ {"id":"study","title":"考前练习","en":"Study","color":"#9a5924","group":"日常","desc":"输入每种题型的正确率和重要性，把今天的复习时间分成五分钟一轮的练习。","format":"时间分配 · TXT","planner":true}
 ]

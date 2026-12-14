@@ -11,7 +11,7 @@ jobs:
       - name: Verify host and build apps
         run: |
           test "$(uname -m)" = arm64
-          for project in LightClean ClipHarbor HarborSSH; do
+          for project in LightClean ClipHarbor HarborSSH ServerKeeper; do
             mac/$project/scripts/build-app.sh release
           done
           ./scripts/package-mac.sh

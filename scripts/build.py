@@ -1,4 +1,4 @@
-"""Assemble five zero-dependency HTML files and the public catalog."""
+"""Assemble zero-dependency HTML files and the public catalog."""
 from pathlib import Path
 import json
 
@@ -8,10 +8,13 @@ docs = root / 'docs'
 (docs/'apps').mkdir(exist_ok=True, parents=True)
 apps = json.loads((src/'catalog.json').read_text())
 for app in apps:
-    if 'asset' in app:
+    if app['group'] == 'Mac':
         continue
     name = app['id']
-    body, script = (src / f'{name}.html').read_text().split('<!-- script -->')
+    page = src / ('planner.html' if app.get('planner') else f'{name}.html')
+    body, script = page.read_text().split('<!-- script -->')
+    if app.get('planner'):
+        script = script.replace('{{config}}', (src / f'{name}.js').read_text())
     out = (src/'shell.html').read_text()
     for key, value in dict(title=app['title'], color=app['color'], body=body, script=script).items():
         out = out.replace('{{'+key+'}}',value)
