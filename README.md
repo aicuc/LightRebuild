@@ -6,13 +6,13 @@
 
 这里用 AI 辅助开发，把这些常用操作重新做成独立的小工具。11 款网页工具中，10 款下载单个 HTML 就能断网用，轻会需要联网。另有 7 款 Mac 工具和 7 个独立作品。
 
-**[逛轻应用商店](https://aicuc.github.io/LightRebuild/store/)**　·　[全部项目](https://aicuc.github.io/LightRebuild/)　·　[更多作品](#更多作品)　·　[下载发布版](https://github.com/aicuc/LightRebuild/releases/latest)　·　[提议下一款](https://github.com/aicuc/LightRebuild/issues/new?template=idea.yml)　·　[参与开发](CONTRIBUTING.md)
+**[逛轻应用商店](https://aicuc.github.io/LightRebuild/)**　·　[全部项目](https://aicuc.github.io/LightRebuild/projects.html)　·　[更多作品](#更多作品)　·　[下载发布版](https://github.com/aicuc/LightRebuild/releases/latest)　·　[提议下一款](https://github.com/aicuc/LightRebuild/issues/new?template=idea.yml)　·　[参与开发](CONTRIBUTING.md)
 
 <br clear="right">
 
 ## 轻应用商店
 
-[进入商店](https://aicuc.github.io/LightRebuild/store/) 后，可以搜应用名、文件格式或常用软件名，例如 Word、PS、剪映。点击应用图标查看详情、保存离线版或收藏。收藏只保存在当前浏览器。用键盘按 `/` 定位搜索框。
+[进入商店](https://aicuc.github.io/LightRebuild/) 后，可以搜应用名、文件格式或常用软件名，例如 Word、PS、剪映。点击应用图标查看详情、保存离线版或收藏。收藏只保存在当前浏览器。用键盘按 `/` 定位搜索框。
 
 **每款应用的下载文件和解压后文件总大小均不超过 100 MB**（100,000,000 字节）。网页只计算单个 HTML 文件，Mac 版同时核对 ZIP、解压后的文件大小和 SHA-256。限制不含操作系统、浏览器或用户数据。[运行内存单独测量](BENCHMARKS.md)。
 
@@ -20,7 +20,7 @@
 
 ## 今天想完成什么？
 
-点击工具名直接使用。在[目录](https://aicuc.github.io/LightRebuild/)点「下载离线版」保存单个文件，或[打包下载 11 款网页工具](https://github.com/aicuc/LightRebuild/releases/latest/download/LightRebuild-Web.zip)。编辑内容不会自动保存，关闭前请导出。
+点击工具名直接使用。在[商店首页](https://aicuc.github.io/LightRebuild/)点击应用名称，选择「下载离线版」保存单个文件，或[打包下载 11 款网页工具](https://github.com/aicuc/LightRebuild/releases/latest/download/LightRebuild-Web.zip)。编辑内容不会自动保存，关闭前请导出。
 
 | 工具 | 从这里开始 | 输出与使用范围 |
 | --- | --- | --- |

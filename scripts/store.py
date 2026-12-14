@@ -98,7 +98,7 @@ def storefront(apps, docs):
             item.update(url=release_url(lock['tag'], app['asset']), release=lock['tag'])
         else:
             data = (docs/'apps'/(name+'.html')).read_bytes()
-            item.update(bytes=size(len(data)), sha256=hashlib.sha256(data).hexdigest(), url='../apps/'+name+'.html')
+            item.update(bytes=size(len(data)), sha256=hashlib.sha256(data).hexdigest(), url='apps/'+name+'.html')
         label, keywords, note = details[name]
         item.update(label=label, keywords=keywords, note=note)
         entries.append(item)
@@ -108,7 +108,8 @@ def storefront(apps, docs):
     encoded = json.dumps(entries, ensure_ascii=False, separators=(',', ':')).replace('<', r'\u003c')
     page = page.replace('{{apps}}', encoded).replace('{{limit}}', str(LIMIT))
     (docs/'store').mkdir(exist_ok=True)
-    (docs/'store'/'index.html').write_text(page)
+    (docs/'index.html').write_text(page)
+    (docs/'store'/'index.html').write_text((SRC/'store-redirect.html').read_text())
     print('store', len(entries), 'apps,', len(page.encode()), 'bytes')
 
 

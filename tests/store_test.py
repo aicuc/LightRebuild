@@ -46,7 +46,7 @@ class StoreTests(unittest.TestCase):
             store.validate(lock, apps)
 
     def test_generated_store(self):
-        page = (ROOT/'docs/store/index.html').read_text()
+        page = (ROOT/'docs/index.html').read_text()
         items, _ = json.JSONDecoder().raw_decode(page.split('const apps=', 1)[1])
         catalog = json.loads((store.SRC/'catalog.json').read_text())
         self.assertEqual({a['id'] for a in items},
@@ -57,7 +57,7 @@ class StoreTests(unittest.TestCase):
                 self.assertEqual(store.release_url(app['release'], app['asset']), app['url'])
                 store.size(app['unpacked'])
             else:
-                data = (ROOT/'docs/store'/app['url']).read_bytes()
+                data = (ROOT/'docs'/app['url']).read_bytes()
                 self.assertEqual(len(data), app['bytes'])
                 self.assertEqual(hashlib.sha256(data).hexdigest(), app['sha256'])
 

@@ -53,7 +53,7 @@ cd mac/LightClean
 
 ## 应用上架
 
-商店由 `scripts/build.py` 生成，入口是 `docs/store/index.html`。在 `src/store-info.json` 为每个可用工具写一句用途、搜索词和使用限制。外部包和仅供构建的源码留在项目目录。
+商店由 `scripts/build.py` 生成，首页为 `docs/index.html`，原来的 `docs/store/index.html` 自动跳转到首页。完整项目目录由 `src/projects.html` 生成到 `docs/projects.html`。在 `src/store-info.json` 为每个可用工具写一句用途、搜索词和使用限制。外部包和仅供构建的源码留在项目目录。
 
 下载文件及解压后所有文件合计必须分别不超过 100,000,000 字节，网页工具还保留 32 KiB 的单文件预算。普通构建无需联网。Mac 版本固定到已发布的 GitHub Release，商店不使用会随时间变化的 latest 链接。更新时先发布构建好的安装包，在目录中同步下载字节数，然后用真实版本号替换下例中的 v0.3.0。已上架的旧包未改变时保留原有记录。
 

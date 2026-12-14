@@ -30,8 +30,8 @@ async function test(){
    await client.send('HeapProfiler.collectGarbage');
    console.log(name,await client.send('Runtime.getHeapUsage'));await client.detach();
  }
- if(fs.existsSync('docs/index.html')){
-   await page.goto(base+'index.html');await page.waitForSelector('.card');
+ if(fs.existsSync('docs/projects.html')){
+   await page.goto(base+'projects.html');await page.waitForSelector('.card');
    assert.equal(await page.locator('.card').count(),18);
    await page.screenshot({path:tmp+'/home.png',fullPage:true});
    await page.getByRole('button',{name:'Mac 原生'}).click();

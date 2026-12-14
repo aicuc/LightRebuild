@@ -32,7 +32,7 @@ for app in apps:
         raise ValueError(f'{name} exceeds 32 KiB')
     (docs/'apps'/f'{name}.html').write_text(out)
     print(name, app['bytes'])
-if (src/'index.html').exists():
-    (docs/'index.html').write_text((src/'index.html').read_text().replace('{{catalog}}',json.dumps(apps,ensure_ascii=False,indent=2)))
+(docs/'projects.html').write_text((src/'projects.html').read_text().replace(
+    '{{catalog}}', json.dumps(apps, ensure_ascii=False, indent=2)))
 
 storefront(apps, docs)

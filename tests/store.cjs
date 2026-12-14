@@ -6,8 +6,27 @@ const base=process.env.BASE||pathToFileURL(path.resolve('docs')+'/').href;
  const b=await chromium.launch({channel:'chrome'}),p=await b.newPage({viewport:{width:1280,height:860}});
  try{
   const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(10000);
-  await p.goto(base+'index.html');
-  await p.locator('.hero a[href*="store"]').click();
+  const file=base.startsWith('file:');
+  const home=file?base+'index.html':base;
+  await p.goto(home);
+  await p.waitForSelector('article');
+  assert.equal(p.url(),home);
+  assert.equal(await p.locator('h1').innerText(),'轻应用商店');
+  await p.click('#origin');
+  await p.waitForSelector('.card');
+  assert.equal(await p.locator('.card').count(),18);
+  await p.locator('.hero a[href="index.html"]').click();
+  await p.waitForSelector('article');
+  for(const fragment of ['#tools','#more']){
+    await p.goto(home+'?old=1'+fragment,{waitUntil:'commit'});
+    await p.waitForURL(base+'projects.html?old=1'+fragment);
+    await p.waitForSelector(fragment);
+  }
+  for(const legacy of file?['store/index.html']:['store/index.html','store/']){
+    await p.goto(base+legacy+'?from=qr',{waitUntil:'commit'});
+    await p.waitForURL(home+'?from=qr');
+    await p.waitForSelector('article');
+  }
   await p.waitForSelector('article');
   const count=async n=>assert.equal(await p.locator('article').count(),n);
   await count(16);
@@ -53,6 +72,10 @@ const base=process.env.BASE||pathToFileURL(path.resolve('docs')+'/').href;
    await p.click('#detail .close');
   }
   await p.click('[data-id=write] .get');await p.waitForSelector('#paper');
+  if(!file){
+   await p.click('#home');
+   await p.waitForSelector('article');await count(16);
+  }
   assert.deepEqual(errors,[]);console.log('PASS: discovery, 16 listings, search, favorites, mobile, 5 Mac links, 10 verified HTML files, live launch');
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
