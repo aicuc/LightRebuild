@@ -15,7 +15,13 @@ for app in apps:
     body, script = page.read_text().split('<!-- script -->')
     if app.get('planner'):
         script = script.replace('{{config}}', (src / f'{name}.js').read_text())
+    fmt = {'write':'docx', 'grid':'xlsx', 'slides':'pptx', 'pixel':'psd'}.get(name)
+    if fmt:
+        shared = (src/'office.js').read_text() if fmt != 'psd' else ''
+        script += '\n' + shared + '\n' + (src/f'{fmt}.js').read_text()
     out = (src/'shell.html').read_text()
+    if name in ('play','meet'):
+        out = out.replace('本机处理 · 关闭前请导出', '本地播放 · 不上传视频' if name=='play' else '按需授权 · 结束后释放设备')
     for key, value in dict(title=app['title'], color=app['color'], body=body, script=script).items():
         out = out.replace('{{'+key+'}}',value)
     app['bytes'] = len(out.encode())

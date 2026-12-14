@@ -4,7 +4,7 @@
 
 **把软件，做轻。** 为了改一张图、算一列数字，或剪掉视频开头的几秒，你会打开多大的软件？
 
-这里用 AI 辅助开发，把这些常用操作重新做成独立的小工具。网页工具无需账号、安装或在线模型。下载一个 HTML 文件，断网也能用。
+这里用 AI 辅助开发，把这些常用操作重新做成独立的小工具。11 款网页工具中，10 款下载单个 HTML 就能断网用，轻会需要联网。另有 7 款 Mac 工具和 7 个独立作品。
 
 **[打开工具目录](https://aicuc.github.io/LightRebuild/)**　·　[更多作品](#更多作品)　·　[下载发布版](https://github.com/aicuc/LightRebuild/releases/latest)　·　[提议下一款](https://github.com/aicuc/LightRebuild/issues/new?template=idea.yml)　·　[参与开发](CONTRIBUTING.md)
 
@@ -12,28 +12,49 @@
 
 ## 今天想完成什么？
 
-点击工具名直接使用。在[目录](https://aicuc.github.io/LightRebuild/)点「下载离线版」保存单个文件，或[一次下载九款](https://github.com/aicuc/LightRebuild/releases/latest/download/LightRebuild-Web.zip)。编辑内容不会自动保存，关闭前请导出。
+点击工具名直接使用。在[目录](https://aicuc.github.io/LightRebuild/)点「下载离线版」保存单个文件，或[打包下载 11 款网页工具](https://github.com/aicuc/LightRebuild/releases/latest/download/LightRebuild-Web.zip)。编辑内容不会自动保存，关闭前请导出。
 
-| 工具 | 从这里开始 | 可以带走的文件 |
+| 工具 | 从这里开始 | 输出与使用范围 |
 | --- | --- | --- |
-| [轻写 Write](https://aicuc.github.io/LightRebuild/apps/write.html) | 打开文字，选中一行设为标题，加粗重点或列出清单 | 可重新打开的轻写 HTML、TXT、打印为 PDF |
-| [轻演 Slides](https://aicuc.github.io/LightRebuild/apps/slides.html) | 用独占一行的 `---` 分页，首行做标题，按方向键放映 | TXT 提纲、打印为 PDF |
-| [轻表 Grid](https://aicuc.github.io/LightRebuild/apps/grid.html) | 粘贴一块数据，试试 `=B2*C2` 或 `=SUM(D2:D8)` | UTF-8 CSV，可选保留公式或只导出结果 |
-| [轻图 Pixel](https://aicuc.github.io/LightRebuild/apps/pixel.html) | 选照片、框选裁剪、旋转、调亮、按宽度缩小 | PNG、JPEG、浏览器支持的 WebP |
+| [轻写 Write](https://aicuc.github.io/LightRebuild/apps/write.html) | 打开 DOCX 或文本，选中一行设为标题，加粗重点或列出清单 | DOCX、轻写 HTML、TXT、打印为 PDF |
+| [轻演 Slides](https://aicuc.github.io/LightRebuild/apps/slides.html) | 打开 PPTX，或用独占一行的 `---` 分页，首行做标题，按方向键放映 | PPTX、TXT 提纲、打印为 PDF |
+| [轻表 Grid](https://aicuc.github.io/LightRebuild/apps/grid.html) | 打开 XLSX 或粘贴数据，试试 `=B2*C2` 或 `=SUM(D2:D8)` | XLSX、UTF-8 CSV，CSV 可选保留公式或只导出结果 |
+| [轻图 Pixel](https://aicuc.github.io/LightRebuild/apps/pixel.html) | 打开 PSD 或照片、框选裁剪、旋转、调亮、按宽度缩小 | 合并图层的 PSD、PNG、JPEG、浏览器支持的 WebP |
 | [轻剪 Cut](https://aicuc.github.io/LightRebuild/apps/cut.html) | 标记起止时间，保留原声或静音，直接复制音视频数据 | 普通 MP4，H.264 视频与可选 AAC 音轨 |
+| [轻播 Play](https://aicuc.github.io/LightRebuild/apps/play.html) | 拖入多个视频和 SRT 或 VTT 字幕，调整倍速、连续播放 | 直接使用浏览器解码，支持的格式因设备而异 |
+| [轻会 Meet](https://aicuc.github.io/LightRebuild/apps/meet.html) | 私发邀请链接，粘贴对方的回复码，点击「接通」 | 双人音视频和屏幕共享，需联网 |
 | [视频章节](https://aicuc.github.io/LightRebuild/apps/chapters.html) | 按时间排序、检查重复项，填入 B 站网址可跳转到原视频 | TXT 章节清单 |
 | [出行备选](https://aicuc.github.io/LightRebuild/apps/trip.html) | 结合预算、时间、室内外偏好和开放情况筛选去处 | TXT 行程备选 |
 | [电脑比价](https://aicuc.github.io/LightRebuild/apps/laptop.html) | 比较购买、维修与置换方案，核对净支出和等待时间 | TXT 对比清单 |
 | [考前练习](https://aicuc.github.io/LightRebuild/apps/study.html) | 按正确率和重要性，以五分钟为单位分配练习时间 | TXT 练习计划 |
 
-**格式边界**　这些是独立实现的常用操作。当前不能直接编辑 DOCX、PPTX、XLSX、PSD 或剪映工程。轻表最多 2000 行 × 26 列，轻图最多 1600 万像素。轻剪限 2 GiB、单段非分片 MP4，每轨最多 25 万个样本。部分播放器会忽略时间边界，文件可能保留选区外的关键帧或声音，**不要用它删除敏感内容**。
+### 文件打开后能保留什么？
+
+请保留原件，先用副本尝试。工具在本机解析文件，导出会生成新文件。复杂文件请在原软件中核对后再交付。
+
+| 格式 | 可以读写 | 主要限制 |
+| --- | --- | --- |
+| DOCX | 段落、标题、粗体、斜体、下划线 | 表格转为文字，不保留图片、页眉和批注 |
+| PPTX | 按页提取标题与正文，导出可编辑的 16∶9 幻灯片 | 按当前主题重排，原版式、插图和动画不保留，最多 200 页 |
+| XLSX | 多工作表、文字、数值、四则运算及 SUM、AVERAGE、MIN、MAX 区域公式 | 其他公式尽量读取缓存结果或转为文字。日期可能显示为数字，图表、复杂样式、合并单元格和宏不保留 |
+| PSD | 读取 8 或 16 位 RGB、灰度合成图，可裁剪、旋转、调亮和缩放 | 需要文件含合成预览。导出为白底、合并后的 8 位 RGB，不保留图层、蒙版或透明度 |
+
+- Office 文件限 64 MiB，单个 XML 部件限 12 MiB，读取总量限 32 MiB，不支持加密。轻表最多 32 张表，每张 2000 行 × 26 列，合计最多 10 万个非空单元格。
+- 轻图限 1600 万像素，PSD 文件限 128 MiB。轻剪不支持剪映工程。轻剪限 2 GiB、单段非分片 MP4，每轨最多 25 万个样本。部分播放器会忽略时间边界，文件可能保留选区外的关键帧或声音，**不要用它删除敏感内容**。
+
+### 两个人怎样开会？
+
+用新版 Chrome 打开 [轻会](https://aicuc.github.io/LightRebuild/apps/meet.html)。发起人创建邀请，把链接私发给对方。对方打开后接受邀请，把回复码发回。发起人粘贴回复码并接通，双方按需打开摄像头或麦克风。共享屏幕期间会替换自己的摄像头画面。
+
+邀请和回复含网络地址信息，只发给参会人。双方通过 Google 的公共 STUN 服务发现网络地址，直接连接，不提供 TURN 中继，部分公司或移动网络可能无法接通。多人入口会另开第三方 Jitsi Meet，主持人可能需要登录，详见 [Jitsi 说明](https://jitsi.org/blog/authentication-on-meet-jit-si/)。
 
 ## 原生 Mac 工具
 
-下载包适用于 Apple Silicon 和 macOS 14 及以上。应用使用临时签名，未经 Apple 公证，系统可能阻止首次打开。本仓库发布的四款请核对[发布页](https://github.com/aicuc/LightRebuild/releases/latest)的 SHA-256，也可按源码自行构建。
+下载包适用于 Apple Silicon 和 macOS 14 及以上。应用使用临时签名，未经 Apple 公证，系统可能阻止首次打开。本仓库发布的五款请核对[发布页](https://github.com/aicuc/LightRebuild/releases/latest)的 SHA-256，也可按源码自行构建。
 
 | 获取方式 | 用途 | 使用前了解 |
 | --- | --- | --- |
+| [轻览](https://github.com/aicuc/LightRebuild/releases/latest/download/LightBrowse-arm64.zip) | 用系统 WebKit 浏览网页，⌘L 输入网址或搜索词 | [单窗口、临时会话，搜索词发往必应](mac/LightBrowse) |
 | [轻舟清理](https://github.com/aicuc/LightRebuild/releases/latest/download/LightClean-arm64.zip) | 分析缓存、日志和大文件，逐项确认后清理 | [先核对路径，默认移入废纸篓](mac/LightClean) |
 | [Harbor SSH](https://github.com/aicuc/LightRebuild/releases/latest/download/HarborSSH-arm64.zip) | 双栏传文件、终端、远程文本编辑 | [首次连接请核对主机指纹](mac/HarborSSH) |
 | [拾贴](https://github.com/aicuc/LightRebuild/releases/latest/download/ClipHarbor-arm64.zip) | 在菜单栏搜索和收藏剪贴板历史 | [每次启动默认暂停，复制敏感内容前请暂停](mac/ClipHarbor) |
@@ -74,4 +95,4 @@ node --test tests/source.test.cjs
 
 [MIT 许可](LICENSE) · Harbor SSH 使用 [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm)，其许可随应用分发。轻舟清理的[原仓库](https://github.com/aicuc/LightClean)独立保留。
 
-**English** · Small local-first apps for everyday tasks. Nine standalone HTML tools and six native Mac projects, plus seven independent sites. [Try the tools](https://aicuc.github.io/LightRebuild/) or [suggest a task](https://github.com/aicuc/LightRebuild/issues/new?template=idea.yml). Contributions in English or Chinese are welcome.
+**English** · Small local-first apps for everyday tasks. Eleven single-file web tools (ten work offline) and seven native Mac projects, plus seven independent sites. [Try the tools](https://aicuc.github.io/LightRebuild/) or [suggest a task](https://github.com/aicuc/LightRebuild/issues/new?template=idea.yml). Contributions in English or Chinese are welcome.

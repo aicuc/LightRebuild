@@ -1,8 +1,8 @@
 [
- {"id":"write","title":"轻写","en":"Write","color":"#325fc1","group":"办公","desc":"写一篇有标题、列表和强调的文稿，排好版直接导出 PDF。","format":"TXT · HTML · PDF"},
- {"id":"slides","title":"轻演","en":"Slides","color":"#ce511f","group":"办公","desc":"用分隔线把提纲拆成幻灯片。选好配色，按方向键翻页。","format":"TXT · 放映 · PDF"},
- {"id":"grid","title":"轻表","en":"Grid","color":"#147755","group":"办公","desc":"打开一张 CSV 表格，改几行数据，再算出合计或平均值。","format":"CSV · TSV · 公式"},
- {"id":"pixel","title":"轻图","en":"Pixel","color":"#8147b9","group":"创作","desc":"拖出要保留的画面，旋转、调亮或缩小后保存一张新图。","format":"PNG · JPEG · WebP"},
+ {"id":"write","title":"轻写","en":"Write","color":"#325fc1","group":"办公","desc":"打开 Word 文稿，编辑标题和段落，保留基本强调格式后另存为 DOCX。","format":"DOCX · HTML · TXT · PDF"},
+ {"id":"slides","title":"轻演","en":"Slides","color":"#ce511f","group":"办公","desc":"按页提取 PPTX 文字，编辑提纲、切换配色，导出可编辑的演示文稿。","format":"PPTX · 放映 · PDF"},
+ {"id":"grid","title":"轻表","en":"Grid","color":"#147755","group":"办公","desc":"打开多张工作表，修改数据并重算基础公式，另存为 XLSX 或 CSV。","format":"XLSX · CSV · TSV · 公式"},
+ {"id":"pixel","title":"轻图","en":"Pixel","color":"#8147b9","group":"创作","desc":"打开 PSD 合成图、裁剪或调整亮度，另存为平面 PSD 或常用图片。","format":"PSD · PNG · JPEG · WebP"},
  {"id":"cut","title":"轻剪","en":"Cut","color":"#b43d68","group":"创作","desc":"标记起点和终点，预览并截取一段带原声或静音的短片。","format":"MP4 · 原编码截取"},
  {"id":"LightClean","title":"轻舟清理","en":"LightClean","color":"#00758b","group":"Mac","desc":"查看缓存、日志和大文件的占用，逐项确认后移到废纸篓。","format":"macOS 14+ · Apple Silicon","asset":"LightClean-arm64.zip","bytes":476033},
  {"id":"HarborSSH","title":"Harbor SSH","en":"SSH","color":"#34445e","group":"Mac","desc":"在本机与服务器之间传文件，打开终端或直接编辑远端文本。","format":"macOS 14+ · Apple Silicon","asset":"HarborSSH-arm64.zip","bytes":1852616},
@@ -13,5 +13,8 @@
  {"id":"chapters","title":"视频章节","en":"Chapters","color":"#b34059","group":"创作","desc":"把时间戳笔记整理成可搜索的章节。填入 B 站视频网址，就能跳到对应位置。","format":"时间戳 · 搜索 · TXT"},
  {"id":"trip","title":"出行备选","en":"Trip","color":"#16765c","group":"日常","desc":"行程临时有变？按开放情况、追加预算和时间，挑出还能去的地方。","format":"行程筛选 · TXT","planner":true},
  {"id":"laptop","title":"电脑比价","en":"Laptop","color":"#4959ad","group":"日常","desc":"把维修、二手和换新放在一起，比较先付金额、净支出和等待时间。","format":"方案比较 · TXT","planner":true},
- {"id":"study","title":"考前练习","en":"Study","color":"#9a5924","group":"日常","desc":"输入每种题型的正确率和重要性，把今天的复习时间分成五分钟一轮的练习。","format":"时间分配 · TXT","planner":true}
+ {"id":"study","title":"考前练习","en":"Study","color":"#9a5924","group":"日常","desc":"输入每种题型的正确率和重要性，把今天的复习时间分成五分钟一轮的练习。","format":"时间分配 · TXT","planner":true},
+ {"id":"LightBrowse","title":"轻览","en":"LightBrowse","color":"#15698b","group":"Mac","desc":"一个窗口，一个地址栏。用系统 WebKit 打开网页或搜索，退出即结束临时会话。","format":"macOS 14+ · Apple Silicon","asset":"LightBrowse-arm64.zip","bytes":140277},
+ {"id":"play","title":"轻播","en":"Play","color":"#146747","group":"日常","desc":"拖入本地视频连续播放，调倍速、加字幕，或开个画中画小窗。","format":"MP4 · WebM · SRT / VTT"},
+ {"id":"meet","title":"轻会","en":"Meet","color":"#275a96","group":"办公","desc":"邀请一人直连通话，可共享屏幕。多人会议可转到 Jitsi。","format":"需联网 · WebRTC · 双人直连"}
 ]

@@ -1,5 +1,8 @@
 name: Check tools
-on: [push, pull_request]
+on:
+  push:
+    branches: ['**']
+  pull_request:
 permissions:
   contents: read
 jobs:
@@ -14,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tool: [LightClean, ClipHarbor, HarborSSH, ServerKeeper, VideoDock]
+        tool: [LightClean, ClipHarbor, HarborSSH, ServerKeeper, VideoDock, LightBrowse]
     steps:
       - uses: actions/checkout@v4
       - run: ./scripts/test.sh

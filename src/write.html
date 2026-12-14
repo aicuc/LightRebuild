@@ -5,16 +5,17 @@
 @media print{#paper{padding:0;max-width:none}#paper:empty:before{display:none}}
 </style>
 <div class="bar">
-<button id="open">打开文稿</button>
+<button id="open">打开文稿 / DOCX</button>
 <button data-block="h1">标题</button><button data-block="h2">小标题</button><button data-block="div">正文</button>
 <button data-cmd="bold" aria-label="粗体"><b>B</b></button><button data-cmd="italic" aria-label="斜体"><i>I</i></button>
 <button data-cmd="insertUnorderedList">• 列表</button><button data-cmd="undo">撤销</button>
-<button id="txt" class="push">存 TXT</button><button id="pdf">打印 / PDF</button><button class="primary" id="html">保存文稿</button>
+<button id="txt" class="push">存 TXT</button><button id="docx">导出 DOCX</button><button id="pdf">打印 / PDF</button><button class="primary" id="html">保存文稿</button>
 </div>
+<p class="noPrint">DOCX 读写正文、标题、粗体和斜体。表格转段落，图片、页眉和批注不保留。请保留原件。</p>
 <article id="paper" class="panel" contenteditable="true" role="textbox" aria-label="文稿" aria-multiline="true"></article>
 <!-- script -->
 const paper=$('paper');
-const stats=()=>say(paper.innerText.replace(/\s/g,'').length+' 字 · 可打开 UTF-8 TXT 或轻写 HTML。粘贴只保留文字。');
+const stats=()=>say(paper.innerText.replace(/\s/g,'').length+' 字 · 可打开 DOCX、UTF-8 TXT 或轻写 HTML。粘贴只保留文字。');
 paper.oninput=()=>{dirty=true;stats()};
 paper.onpaste=e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))};
 paper.ondrop=e=>e.preventDefault();
@@ -30,7 +31,8 @@ function clean(node){
   for(const child of node.childNodes)el.append(clean(child));
   return el;
 }
-$('open').onclick=()=>pick('.txt,.md,.html',async f=>{
+$('open').onclick=()=>pick('.txt,.md,.html,.docx',async f=>{
+  if(/\.docx$/i.test(f.name)){if(replaceOK())await importDocx(f);return}
   if(f.size>2**21)throw Error('请使用 2 MiB 以内的文稿');
   if(!replaceOK())return;
   const text=await f.text();

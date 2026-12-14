@@ -32,10 +32,10 @@ async function test(){
  }
  if(fs.existsSync('docs/index.html')){
    await page.goto(base+'index.html');await page.waitForSelector('.card');
-   assert.equal(await page.locator('.card').count(),15);
+   assert.equal(await page.locator('.card').count(),18);
    await page.screenshot({path:tmp+'/home.png',fullPage:true});
    await page.getByRole('button',{name:'Mac 原生'}).click();
-   assert.equal(await page.locator('.card:visible').count(),6);
+   assert.equal(await page.locator('.card:visible').count(),7);
    await page.setViewportSize({width:390,height:844});await page.reload();
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    await page.screenshot({path:tmp+'/phone.png'});await page.setViewportSize({width:1340,height:920});

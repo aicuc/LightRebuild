@@ -7,7 +7,7 @@
 .slide h1{font-size:6.2cqw;margin:3cqw 0 1.5cqw;line-height:1.2}
 .slide div{font-size:2.9cqw;line-height:1.65}
 #controls{margin-top:14px}
-body.show header,body.show .bar,body.show #outline,body.show output{display:none}
+body.show .format,body.show header,body.show .bar,body.show #outline,body.show output{display:none}
 body.show{background:#111}body.show main{margin:0 auto;width:min(100vw,177.77vh)}
 body.show #desk{display:block}body.show #controls{position:fixed;bottom:8px;right:12px;opacity:.2}body.show #controls:hover{opacity:1}
 @media(max-width:700px){#desk{grid-template-columns:100%}#outline{min-height:180px;height:30vh}}
@@ -15,9 +15,10 @@ body.show #desk{display:block}body.show #controls{position:fixed;bottom:8px;righ
 @media screen{.slide:not(.active){display:none}}
 @media print{#desk{display:block}#outline,#controls{display:none}.slide{border-radius:0;break-after:page}.slide:last-child{break-after:auto}}
 </style>
-<div class="bar"><button id="open">打开提纲</button><button id="add">＋ 加一页</button>
+<div class="bar"><button id="open">打开提纲 / PPTX</button><button id="add">＋ 加一页</button>
 <select id="theme" aria-label="主题"><option>暖白</option><option>深海</option><option>森林</option></select>
-<button class="push" id="save">保存提纲</button><button id="pdf">打印 / PDF</button><button class="primary" id="start">▶ 放映</button></div>
+<button class="push" id="save">保存提纲</button><button id="pptx">导出 PPTX</button><button id="pdf">打印 / PDF</button><button class="primary" id="start">▶ 放映</button></div>
+<p class="noPrint format">PPTX 按原页序提取文字，导出为当前主题的可编辑文本框。图片、原版式和动画不保留。</p>
 <div id="desk">
 <textarea id="outline" aria-label="幻灯片提纲" spellcheck="false">一次轻装旅行
 两天，一只背包，一条海岸线。
@@ -61,7 +62,8 @@ $('theme').onchange=()=>{
   ['bg','fg','mark'].forEach((v,i)=>deck.style.setProperty('--'+v,colors[i]));
 };
 $('add').onclick=()=>{input.value+='\n---\n新标题\n';input.focus();input.oninput();input.scrollTop=input.scrollHeight};
-$('open').onclick=()=>pick('.txt,.md',async f=>{
+$('open').onclick=()=>pick('.txt,.md,.pptx',async f=>{
+  if(/\.pptx$/i.test(f.name)){if(replaceOK())await importPptx(f);return}
   if(f.size>100000)throw Error('提纲上限为 100 KB');
   if(replaceOK()){input.value=await f.text();index=0;render();dirty=false}
 });

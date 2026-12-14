@@ -1,11 +1,13 @@
 #!/bin/zsh
-# Run on an Apple Silicon Mac after building the four bundled apps in release mode.
+# Run on an Apple Silicon Mac after building the bundled apps in release mode.
 set -euo pipefail
 cd "${0:A:h}/.."
 mkdir -p dist
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-for project in LightClean ClipHarbor HarborSSH ServerKeeper; do
+if (( $# == 0 )); then set -- LightClean ClipHarbor HarborSSH ServerKeeper LightBrowse; fi
+for project in "$@"; do
+  case "$project" in LightClean|ClipHarbor|HarborSSH|ServerKeeper|LightBrowse) ;; *) exit 2;; esac
   apps=(mac/$project/dist/*.app)
   (( ${#apps} == 1 ))
   original="$apps[1]"

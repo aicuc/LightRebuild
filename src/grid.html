@@ -9,11 +9,11 @@ td input:focus{outline-offset:-2px;background:var(--tint)}
 td input.fx{color:var(--accent);font-weight:bold}
 #fx{flex:1;min-width:120px;font-family:monospace}#ref{font:bold 14px monospace;min-width:45px;text-align:center}
 </style>
-<div class="bar"><button id="open">打开 CSV / TSV</button><button id="new">清空</button><button id="undo">撤销</button><button id="row">＋ 行</button><button id="col">＋ 列</button><button id="values" class="push">导出结果</button><button id="save" class="primary">保存 CSV</button></div>
+<div class="bar"><button id="open">打开 XLSX / CSV / TSV</button><select hidden id="sheets" aria-label="工作表"></select><button id="new">清空</button><button id="undo">撤销</button><button id="row">＋ 行</button><button id="col">＋ 列</button><button id="values" class="push">导出结果</button><button id="xlsx">导出 XLSX</button><button id="save" class="primary">保存 CSV</button></div>
 <div class="bar"><span id="ref">A1</span><input id="fx" aria-label="公式栏" placeholder="例如 =B2*C2 或 =SUM(D2:D8)"></div>
 <div id="viewport"><table id="table" aria-label="数据表"></table></div>
 <div class="row" style="margin-top:12px"><button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button></div>
-<p>双击或选中单元格编辑，按 Enter 换行。支持 + − * /、SUM、AVERAGE、MIN、MAX 和矩形区域。最多 2000 行 × 26 列。保存 CSV 会保留公式，仅在可信文件中使用。导出结果会将公式转成值并保护可能触发外部表格公式的文字。</p>
+<p>XLSX 可切换工作表，导出全部表。CSV 仅导出当前表。样式、图表和合并单元格不保留，日期可能显示为序号。支持 + − * /、SUM、AVERAGE、MIN、MAX 和矩形区域。最多 2000 行 × 26 列。保存 CSV 会保留公式，仅在可信文件中使用。导出结果会将公式转成值并保护可能触发外部表格公式的文字。</p>
 <!-- script -->
 const MAX=2000, SIZE=24, letter=i=>String.fromCharCode(65+i);
 let rows=[['项目','数量','单价','小计'],['笔记本','3','12','=B2*C2'],['钢笔','2','25','=B3*C3'],['合计','','','=SUM(D2:D3)']];
@@ -149,13 +149,10 @@ $('undo').onclick=()=>{
   for(let i=0;i<h.before.length;i++)rows[h.r+i]=h.before[i];
   count=h.count;cols=h.cols;page=h.page;dirty=true;draw();
 };
-function load(data){
-  if(!replaceOK())return;
-  rows=data;count=Math.max(SIZE,rows.length);cols=Math.max(8,...rows.map(r=>r.length));
-  page=0;dirty=false;historyLog=[];say('');draw();
-}
+function load(data){newBook([{name:'Sheet1',rows:data}])}
 $('new').onclick=()=>load([]);
-$('open').onclick=()=>pick('.csv,.tsv',async f=>{
+$('open').onclick=()=>pick('.csv,.tsv,.xlsx',async f=>{
+  if(/\.xlsx$/i.test(f.name))return importXlsx(f);
   if(f.size>2**21)throw Error('请使用 2 MiB 以内的 UTF-8 文件');
   load(parse(await f.text(),/\.tsv$/i.test(f.name)?'\t':','));
 });
@@ -168,6 +165,6 @@ function exportCSV(values){
     return '"'+v.replaceAll('"','""')+'"';
   }).join(',')).join('\r\n');
   saveText('\uFEFF'+text,values?'结果.csv':'表格.csv','text/csv');
-  if(!values)dirty=false;
+  if(!values&&workbook.length===1)dirty=false;
 }
 $('save').onclick=()=>exportCSV(false);$('values').onclick=()=>exportCSV(true);draw();

@@ -74,15 +74,15 @@ footer{padding:26px 0 44px;border-top:1px solid var(--line);gap:16px;flex-wrap:w
 <section class="hero">
 <div><div class="kicker">轻重构 &nbsp; / &nbsp; OPEN SOURCE</div>
 <h1>把软件，<em>做轻。</em></h1>
-<p>用 AI 重新做一遍大软件里最常用的那一步。<br>写文稿、算表格、剪视频，打开就能用，无需上传文件。</p>
+<p>用 AI 重新做一遍大软件里最常用的那一步。<br>写文稿、剪视频、看网页、开会议，每次只打开需要的工具。</p>
 <div class="actions"><a href="#tools" class="btn dark">浏览工具　↓</a><a class="btn" href="https://github.com/aicuc/LightRebuild/issues/new?template=idea.yml">＋ 提议下一款</a></div></div>
 <img src="flight.svg" alt="一架橙色纸飞机从层叠的软件窗口中飞出">
 </section>
-<section id="tools"><div class="section-title"><h2>工具目录<small id="count">15</small></h2>
+<section id="tools"><div class="section-title"><h2>工具目录<small id="count">18</small></h2>
 <div class="filters" role="group" aria-label="筛选工具"><button aria-pressed="true">全部</button><button aria-pressed="false">办公</button><button aria-pressed="false">创作</button><button aria-pressed="false">日常</button><button aria-pressed="false">Mac 原生</button></div></div>
 <div id="cards"></div>
 <noscript>请启用 JavaScript 或从 <a href="https://github.com/aicuc/LightRebuild">GitHub 项目页</a>下载。</noscript>
-<p class="note">网页标注单个 HTML 的大小，下载后可离线打开。Mac 标注 ZIP 大小，下载版使用临时签名，未经 Apple 公证。拾影由原站提供，轻盈代理仅提供源码。<a href="https://github.com/aicuc/LightRebuild/blob/main/BENCHMARKS.md">查看测量方法</a></p></section>
+<p class="note">网页标注单个 HTML 的大小。轻会需联网，其他网页工具支持离线处理。Mac 标注 ZIP 大小，下载版使用临时签名，未经 Apple 公证。拾影由原站提供，轻盈代理仅提供源码。<a href="https://github.com/aicuc/LightRebuild/blob/main/BENCHMARKS.md">查看测量方法</a></p></section>
 <section id="more"><h2>更多作品<small>07</small></h2>
 <p>以下作品由各自的站点提供，打开时需要联网，不包含在离线包中。</p>
 <div class="links">
@@ -113,13 +113,18 @@ const icons=[
 'M3 5h18M3 12h4m4 0h10M3 19h4m4 0h10M4 10v4m0 3v4',
 'M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13ZM15 9a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
 'M4 4h16v13H4zM4 17l-2 3h20l-2-3M8 8h8m-8 4h4',
-'M2 4q5-2 10 2 5-4 10-2v15q-5-2-10 2-5-4-10-2zM12 6v15'
+'M2 4q5-2 10 2 5-4 10-2v15q-5-2-10 2-5-4-10-2zM12 6v15',
+'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 8l-3 5-5 3 3-5z',
+'M3 4h18v16H3zM10 8l6 4-6 4zM4 17h16',
+'M3 6h12v12H3zM15 10l6-3v10l-6-3z'
 ];
 const repo='https://github.com/aicuc/LightRebuild';
 const cards=document.getElementById('cards');
 function render(group){
   cards.replaceChildren();let n=0;
-  apps.forEach((a,i)=>{
+  const order=['write','slides','grid','pixel','cut','play','LightBrowse','meet'];
+  const ranked=apps.map((a,i)=>({a,i,rank:order.includes(a.id)?order.indexOf(a.id):i+20}));
+  ranked.sort((x,y)=>x.rank-y.rank).forEach(({a,i})=>{
     if(group!=='全部'&&!group.startsWith(a.group))return;
     n++;
     const card=document.createElement('article'),url='apps/'+a.id+'.html';
@@ -131,7 +136,7 @@ function render(group){
     (a.group==='Mac'?
       (a.sourceOnly?`<a href="${repo}/tree/main/mac/${a.id}">源码与构建指南 ↗</a>`:
       `<a href="${a.external||repo+'/releases/latest/download/'+a.asset}">${a.external?'原站下载 ↓':'下载 Mac 版 ↓'}</a><a href="${repo}/tree/main/mac/${a.id}">说明与源码 ↗</a>`):
-      `<a href="${url}">打开工具 →</a><a href="${url}" download="${a.id}.html">下载离线版</a><a href="${repo}/blob/main/src/${a.id}.${a.planner?'js':'html'}">源码 ↗</a>`)+'</div>';
+      `<a href="${url}">打开工具 →</a><a href="${url}" download="${a.id}.html">${a.id==='meet'?'下载页面':'下载离线版'}</a><a href="${repo}/blob/main/src/${a.id}.${a.planner?'js':'html'}">源码 ↗</a>`)+'</div>';
     cards.append(card);
   });
   document.getElementById('count').textContent=String(n).padStart(2,'0');

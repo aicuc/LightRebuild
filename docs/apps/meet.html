@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob: data:; media-src blob:; base-uri 'none'; form-action 'none'">
+<title>轻会 · LightRebuild</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#202321;--accent:#275a96;--line:#deded8;--tint:color-mix(in srgb,var(--accent) 8%,white);font:15px/1.65 'Avenir Next','PingFang SC','Microsoft YaHei',sans-serif;color:var(--ink);background:#f6f6f2}
+body{margin:0}
+header,.bar,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header{padding:14px 4vw;background:white;border-bottom:1px solid var(--line);gap:16px}
+header a{font:bold 16px 'Trebuchet MS',sans-serif;color:inherit;text-decoration:none}
+header a:before{content:"";display:inline-block;width:17px;height:16px;background:#ed5725;clip-path:polygon(23% 0,65% 0,39% 68%,100% 68%,87% 100%,0 100%);margin-right:6px}
+header strong{border-left:1px solid var(--line);padding-left:16px;color:var(--accent);font-size:18px}
+header small{margin-left:auto}
+small,p,output{color:#60635f;font-size:13px}
+main{margin:22px auto;width:min(94%,1120px)}
+.bar{margin-bottom:18px}
+button,select,input,textarea{font:inherit;color:inherit;accent-color:var(--accent)}
+button,select,input:not([type=range]){background:white;border:1px solid #d6d8d3;border-radius:7px;padding:6px 13px}
+button,select{cursor:pointer;font-weight:550}
+button:hover,button:focus-visible{background:var(--tint);color:var(--accent);border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);color:white;border-color:var(--accent)}
+button.primary:hover{filter:brightness(.9)}
+.push{margin-left:auto}
+.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:22px}
+textarea{width:100%;padding:16px;border:1px solid var(--line);border-radius:10px;resize:vertical}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+output{display:block;margin:12px 0;overflow-wrap:anywhere}
+.empty{padding:10vh 5vw;text-align:center;border:1px dashed #bbbeb8;border-radius:16px;background:white}
+h1,h2{line-height:1.35;letter-spacing:-.03em}
+@media(max-width:620px){header small{display:none}.push{margin-left:0}.panel{padding:14px}button,select{font-size:14px}main{margin:15px auto}}
+@media print{header,.bar,output,.noPrint{display:none!important}body,:root{background:white}main{margin:0;width:100%}.panel{border:0;padding:0}}
+</style>
+<header><a id="home" href="../index.html">LightRebuild</a><strong>轻会</strong><small>按需授权 · 结束后释放设备</small></header>
+<main><style>
+main{max-width:960px}
+#screens{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:0 0 14px}
+figure{position:relative;display:grid;place-items:center;background:#162722;margin:0;aspect-ratio:16/10;color:#bbd6c8;border-radius:14px;overflow:hidden}
+figure span{font-size:15px;letter-spacing:.05em}
+video{width:100%;height:100%;position:absolute;object-fit:contain}
+figcaption{position:absolute;left:14px;bottom:12px;border-radius:6px;background:#0008;color:white;padding:3px 9px;font-size:13px}
+h1{margin:0;font-size:26px}h2{margin:0 0 8px;font-size:19px}
+textarea{height:82px;font:13px/1.45 monospace;padding:9px;overflow-wrap:anywhere}
+#manual{margin-top:14px}#flow{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.panel{margin:0 0 14px}.panel p{margin-top:5px}
+#leave{color:#b63425}button[aria-pressed=true]{background:var(--tint);border-color:var(--accent)}
+#state{background:var(--tint);color:var(--accent);padding:5px 12px;border-radius:8px;font-weight:600}
+#status{font-size:15px;font-weight:600;color:var(--accent)}
+#groupURL{flex:1;min-width:110px}summary{cursor:pointer}
+a{color:var(--accent)}.noCam video{opacity:0}
+@media(max-width:650px){#flow{grid-template-columns:1fr}#screens{gap:6px}figure{aspect-ratio:1}figcaption{left:5px;bottom:5px}figure span{font-size:13px}}
+</style>
+<div class="bar"><h1>双人通话</h1><span id="state" class="push">尚未连接</span></div>
+<div id="screens">
+<figure id="mine" class="noCam"><span>摄像头已关</span><video muted autoplay playsinline id="local"></video><figcaption>我</figcaption></figure>
+<figure id="theirs" class="noCam"><span id="waiting">等待对方</span><video autoplay playsinline id="remote"></video><figcaption>对方</figcaption></figure>
+</div>
+<div class="bar">
+<button id="mic" aria-pressed="false">开启麦克风</button><button id="cam" aria-pressed="false">开启摄像头</button>
+<button id="share" disabled>共享屏幕</button><button id="sound" hidden>播放对方声音</button>
+<button id="leave" class="push" disabled>结束通话</button>
+</div>
+<div id="notice" aria-live="polite"></div>
+<div class="panel" id="join">
+<h2 id="heading">邀请一位朋友</h2>
+<p id="intro">先创建邀请发给对方，收到回复码后粘贴即可接通。两端默认关闭麦克风和摄像头，可随时开启。</p>
+<div class="row"><button id="create" class="primary">创建邀请</button><button id="accept" class="primary" hidden>接受邀请并生成回复码</button></div>
+<div id="flow" hidden>
+<section><p id="outLabel">① 复制邀请，私发给对方</p>
+<textarea id="out" aria-label="发给对方的内容" readonly></textarea><button id="copy">复制邀请链接</button></section>
+<section id="replyBox"><p>② 在这里粘贴对方的回复码</p>
+<textarea id="reply" aria-label="对方的回复码" placeholder="粘贴 LR1 开头的回复码"></textarea><button id="connect" class="primary">接通</button></section>
+</div>
+<details id="manual"><summary>已有邀请？在这里粘贴链接</summary>
+<textarea id="invite" aria-label="邀请链接" placeholder="粘贴完整邀请链接"></textarea><button id="readInvite">读取邀请</button></details>
+</div>
+<p>通过 WebRTC 直连。创建或接受邀请后会向 Google STUN 查询网络地址，双方可能获知彼此的公网 IP。请只和信任的人私下交换邀请和回复码。没有中继服务器，部分网络可能无法连接。</p>
+<details class="panel" id="group"><summary>多人会议 · 使用 Jitsi 外部服务</summary>
+<p>生成随机房间链接不会自动入会。通过下方链接打开第三方网站，主持人可能需要登录，音视频由对方服务处理。</p>
+<div class="row"><input readonly aria-label="多人会议链接" id="groupURL"><button id="copyGroup">复制房间链接</button><a id="jitsi" target="_blank" rel="noopener noreferrer">前往 Jitsi ↗</a></div></details>
+<output id="status" role="status"></output></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), say=message=>$('status').textContent=message;
+if(location.protocol==='file:') $('home').href='https://aicuc.github.io/LightRebuild/';
+function download(blob,name){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+function saveText(text,name,type='text/plain'){
+  download(new Blob([text],{type:type+';charset=utf-8'}),name);
+}
+function pick(accept,handle){
+  const input=document.createElement('input');
+  input.type='file';input.accept=accept;
+  input.onchange=async()=>{
+    const f=input.files[0];if(!f)return;
+    try{await handle(f)}catch(e){say(e.message||'无法打开该文件')}
+  };
+  input.click();
+}
+let dirty=false;
+addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+const replaceOK=()=>!dirty||confirm('当前编辑尚未导出，确定替换吗？');
+
+$('notice').append($('status'));
+let pc=null,offer=null,screen=null,peerMedia=new MediaStream(),channel=null,epoch=0;
+const tracks={audio:null,video:null},senders={},buttons={audio:$('mic'),video:$('cam')};
+const message=err=>say(err.name==='NotAllowedError'?'未授权或操作已取消。':err.message||'请重试');
+function state(text){$('state').textContent=text}
+function outgoing(){return screen||tracks.video}
+function announce(){if(channel?.readyState==='open')channel.send(outgoing()?'video':'off')}
+function update(){
+  const stream=new MediaStream(outgoing()?[outgoing()]:[]);
+  $('local').srcObject=stream;$('mine').classList.toggle('noCam',!outgoing());
+  $('mic').textContent=tracks.audio?'关闭麦克风':'开启麦克风';
+  $('cam').textContent=tracks.video?'关闭摄像头':'开启摄像头';
+  $('share').textContent=screen?'停止共享':'共享屏幕';
+  $('leave').disabled=!(pc||tracks.video||tracks.audio||screen);
+  for(const kind in buttons)buttons[kind].setAttribute('aria-pressed',!!tracks[kind]);
+  announce();
+}
+async function publish(kind){
+  const t=kind==='video'?outgoing():tracks.audio;
+  if(senders[kind])await senders[kind].replaceTrack(t);
+  update();
+}
+async function toggle(kind){
+  const token=epoch,b=buttons[kind];b.disabled=true;
+  try{
+    if(tracks[kind]){
+      tracks[kind].stop();tracks[kind]=null;
+    }else{
+      const stream=await navigator.mediaDevices.getUserMedia({[kind]:kind==='audio'?true:{width:{ideal:960},height:{ideal:540}}});
+      const t=stream.getTracks()[0];
+      if(token!==epoch){t.stop();return}
+      tracks[kind]=t;
+      t.onended=()=>{if(tracks[kind]===t){tracks[kind]=null;publish(kind).catch(message)}};
+    }
+    await publish(kind);
+  }catch(err){message(err)}finally{b.disabled=false;update()}
+}
+$('mic').onclick=()=>toggle('audio');$('cam').onclick=()=>toggle('video');
+$('share').onclick=async()=>{
+  const token=epoch;$('share').disabled=true;
+  try{
+    if(screen){screen.stop();screen=null}
+    else{
+      const stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:false}),t=stream.getVideoTracks()[0];
+      if(token!==epoch){t.stop();return}
+      screen=t;t.onended=()=>{if(screen===t){screen=null;publish('video').catch(message)}};
+    }
+    await publish('video');
+  }catch(err){message(err)}finally{$('share').disabled=pc?.connectionState!=='connected'}
+};
+async function codec(bytes,decode=false){
+  const pipe=decode?new DecompressionStream('gzip'):new CompressionStream('gzip');
+  const reader=new Blob([bytes]).stream().pipeThrough(pipe).getReader(),chunks=[];let n=0;
+  try{
+    while(true){
+      const {done,value}=await reader.read();if(done)break;
+      n+=value.length;if(n>65536)throw Error('邀请过长');
+      chunks.push(value);
+    }
+  }finally{await reader.cancel()}
+  return new Uint8Array(await new Blob(chunks).arrayBuffer());
+}
+async function pack(desc){
+  const bytes=await codec(new TextEncoder().encode(desc.sdp));
+  return 'LR1'+(desc.type==='offer'?'O':'A')+btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+}
+async function unpack(code,type){
+  try{
+    code=code.trim().split('#').pop().replace(/\s/g,'');
+    if(code.length>30000||!code.startsWith(type==='offer'?'LR1O':'LR1A'))throw Error();
+    const bytes=Uint8Array.from(atob(code.slice(4).replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+    const sdp=new TextDecoder().decode(await codec(bytes,true));
+    if(!sdp.startsWith('v=0')||!sdp.includes('a=fingerprint:'))throw Error();
+    return {type,sdp};
+  }catch{throw Error('无法识别，请复制完整的'+(type==='offer'?'邀请链接':'回复码'))}
+}
+async function receive(text){
+  try{
+    offer=await unpack(text,'offer');
+    $('manual').hidden=$('create').hidden=true;$('accept').hidden=false;
+    $('heading').textContent='收到双人通话邀请';
+    $('intro').textContent='确认邀请来自认识的人后再接受。把回复码私发给邀请人，等待对方接通。';
+  }catch(e){message(e)}
+}
+function bind(c){
+  channel=c;c.onopen=announce;
+  c.onclose=()=>{if(channel===c&&pc){end();say('对方已离开或连接已断开，设备已释放。')}};
+  c.onmessage=e=>{
+    $('theirs').classList.toggle('noCam',e.data!=='video');
+    $('waiting').textContent='对方未开画面';
+  };
+}
+function init(){
+  const conn=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+  pc=conn;update();
+  conn.ontrack=e=>{
+    if(pc!==conn)return;
+    peerMedia.addTrack(e.track);$('remote').srcObject=peerMedia;
+    $('remote').play().catch(()=>{$('sound').hidden=false});
+  };
+  conn.onconnectionstatechange=()=>{
+    if(pc!==conn)return;
+    const s=conn.connectionState;
+    if(s==='connected'){
+      state('已连接');$('join').hidden=true;$('share').disabled=!navigator.mediaDevices?.getDisplayMedia;
+      say('通话中 · 可随时开关设备或结束通话');
+    }else if(s==='disconnected'||s==='failed'){
+      state('连接中断');say('对方可能已离开，或当前网络不支持直连。请结束后重试。');
+    }else if(s==='connecting')state('连接中…');
+  };
+  conn.ondatachannel=e=>bind(e.channel);
+  return conn;
+}
+async function start(asGuest){
+  if(pc)return;
+  $('create').disabled=$('accept').disabled=true;
+  try{
+    const conn=init();state('准备连接…');say('正在收集网络地址，请稍候。');
+    if(asGuest)await conn.setRemoteDescription(offer);
+    else bind(conn.createDataChannel('camera-state'));
+    for(const kind of ['audio','video']){
+      if(conn!==pc)return;
+      const tr=asGuest?conn.getTransceivers().find(t=>t.receiver.track.kind===kind):conn.addTransceiver(kind,{direction:'sendrecv'});
+      tr.direction='sendrecv';senders[kind]=tr.sender;
+      await tr.sender.replaceTrack(tracks[kind]);
+    }
+    await conn.setLocalDescription(asGuest?await conn.createAnswer():await conn.createOffer());
+    if(conn.iceGatheringState!=='complete')await new Promise(resolve=>{
+      const timer=setTimeout(resolve,6500);
+      conn.onicegatheringstatechange=()=>{if(conn.iceGatheringState==='complete'){clearTimeout(timer);resolve()}};
+    });
+    if(pc!==conn)return;
+    const token=await pack(conn.localDescription);
+    if(pc!==conn)return;
+    const base=location.protocol==='file:'?'https://aicuc.github.io/LightRebuild/apps/meet.html':location.href.split('#')[0];
+    $('out').value=asGuest?token:base+'#'+token;
+    $('manual').hidden=$('create').hidden=$('accept').hidden=true;
+    $('flow').hidden=false;$('replyBox').hidden=asGuest;
+    $('outLabel').textContent=asGuest?'复制回复码，私发给邀请人':'① 复制邀请，私发给对方';
+    $('copy').textContent=asGuest?'复制回复码':'复制邀请链接';
+    state('等待接通');say('请保持此页打开，离开后需要重新邀请。');
+  }catch(err){end();message(err)}
+}
+$('connect').onclick=async()=>{
+  try{await pc.setRemoteDescription(await unpack($('reply').value,'answer'));state('连接中…');say('正在建立直连。')}
+  catch{say('回复码无效或已失效，请检查是否来自本次邀请。')}
+};
+$('sound').onclick=async()=>{try{await $('remote').play();$('sound').hidden=true}catch(e){message(e)}};
+function end(){
+  epoch++;const old=pc;pc=null;channel=null;old?.close();offer=null;
+  for(const kind in tracks){tracks[kind]?.stop();tracks[kind]=null;delete senders[kind]}
+  screen?.stop();screen=null;peerMedia=new MediaStream();$('remote').srcObject=null;
+  $('theirs').classList.add('noCam');$('waiting').textContent='等待对方';
+  $('flow').hidden=$('accept').hidden=$('sound').hidden=true;
+  $('create').disabled=$('accept').disabled=$('manual').hidden=$('create').hidden=$('join').hidden=false;
+  $('manual').open=false;$('share').disabled=true;
+  $('out').value=$('reply').value=$('invite').value='';
+  $('heading').textContent='邀请一位朋友';$('intro').textContent='创建邀请并私发给对方，再粘贴收到的回复码。';
+  state('已结束');say('已断开并释放设备。');update();
+}
+async function copy(id){
+  try{await navigator.clipboard.writeText($(id).value);say('已复制，请私发给参会人。')}
+  catch{$(id).select();say('已选中，请手动复制。')}
+}
+$('copy').onclick=()=>copy('out');$('copyGroup').onclick=()=>copy('groupURL');
+$('leave').onclick=end;$('create').onclick=()=>start(false);$('accept').onclick=()=>start(true);
+$('readInvite').onclick=()=>receive($('invite').value);
+$('groupURL').value=$('jitsi').href='https://meet.jit.si/LightRebuild-'+crypto.randomUUID();
+if(location.hash){
+  const raw=location.hash;try{history.replaceState(null,'',location.href.split('#')[0])}catch{}receive(raw);
+}
+if(!window.isSecureContext||!window.RTCPeerConnection||!navigator.mediaDevices){
+  say('请使用支持 WebRTC 的浏览器，通过 HTTPS 或 localhost 打开。');
+  for(const id of ['create','accept','mic','cam'])$(id).disabled=true;
+}
+window.addEventListener('pagehide',end);
+
+</script>
+</html>
