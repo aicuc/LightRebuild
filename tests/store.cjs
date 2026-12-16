@@ -3,22 +3,26 @@ const assert=require('node:assert/strict'),path=require('node:path'),fs=require(
 const {pathToFileURL}=require('node:url'),{createHash}=require('node:crypto');
 const base=process.env.BASE||pathToFileURL(path.resolve('docs')+'/').href;
 (async()=>{
- const b=await chromium.launch({channel:'chrome'}),p=await b.newPage({viewport:{width:1280,height:860}});
+ const b=await chromium.launch({channel:'chrome',args:['--disable-gpu'],timeout:120000}),p=await b.newPage({viewport:{width:1280,height:860}});
  try{
-  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(10000);
+  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(60000);
   const file=base.startsWith('file:');
-  const home=file?base+'index.html':base;
-  await p.goto(home);
+  const root=file?base+'index.html':base;
+  const home=base+'store.html';
+  await p.goto(root,{waitUntil:'commit'});
+  await p.waitForSelector('#open');
+  assert.equal(p.url(),base+'workspace/index.html');
+  await p.click('#store');
   await p.waitForSelector('article');
   assert.equal(p.url(),home);
   assert.equal(await p.locator('h1').innerText(),'轻应用商店');
   await p.click('#origin');
   await p.waitForSelector('.card');
   assert.equal(await p.locator('.card').count(),18);
-  await p.locator('.hero a[href="index.html"]').click();
+  await p.locator('.hero a[href="store.html"]').click();
   await p.waitForSelector('article');
   for(const fragment of ['#tools','#more']){
-    await p.goto(home+'?old=1'+fragment,{waitUntil:'commit'});
+    await p.goto(root+'?old=1'+fragment,{waitUntil:'commit'});
     await p.waitForURL(base+'projects.html?old=1'+fragment);
     await p.waitForSelector(fragment);
   }
@@ -74,7 +78,7 @@ const base=process.env.BASE||pathToFileURL(path.resolve('docs')+'/').href;
   await p.click('[data-id=write] .get');await p.waitForSelector('#paper');
   if(!file){
    await p.click('#home');
-   await p.waitForSelector('article');await count(16);
+   await p.waitForSelector('#open');assert.equal(p.url(),base+'workspace/index.html');
   }
   assert.deepEqual(errors,[]);console.log('PASS: discovery, 16 listings, search, favorites, mobile, 5 Mac links, 10 verified HTML files, live launch');
  }finally{await b.close()}

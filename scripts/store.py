@@ -108,7 +108,8 @@ def storefront(apps, docs):
     encoded = json.dumps(entries, ensure_ascii=False, separators=(',', ':')).replace('<', r'\u003c')
     page = page.replace('{{apps}}', encoded).replace('{{limit}}', str(LIMIT))
     (docs/'store').mkdir(exist_ok=True)
-    (docs/'index.html').write_text(page)
+    (docs/'index.html').write_text((SRC/'home.html').read_text())
+    (docs/'store.html').write_text(page)
     (docs/'store'/'index.html').write_text((SRC/'store-redirect.html').read_text())
     print('store', len(entries), 'apps,', len(page.encode()), 'bytes')
 

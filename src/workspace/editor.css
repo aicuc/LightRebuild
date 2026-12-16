@@ -1,0 +1,122 @@
+/* Shared toolbar and editor surfaces. */
+:root {
+  --ink:#222935;
+  --line:#dde2e9;
+  --tint:color-mix(in srgb, var(--accent) 7%, white);
+  background:#f6f7fa;
+  color:var(--ink);
+  font:14px/1.6 "Avenir Next","PingFang SC","Microsoft YaHei",sans-serif;
+}
+#open,#docx,#xlsx,#pptx{display:none}
+main{width:100%;margin:0 auto}
+main > .bar:first-of-type{
+  position:sticky;top:0;z-index:5;
+  gap:5px;min-height:55px;margin:0;
+  padding:9px max(3vw,(100vw - 1140px)/2);
+  border-bottom:1px solid var(--line);background:#fff;
+}
+button,button.primary,select{
+  border:1px solid transparent;border-radius:7px;padding:6px 12px;min-height:34px;
+  font-size:13px;font-weight:550;line-height:1.5;color:#3e4756;background:transparent;
+}
+button:hover:not(:disabled),button.primary:hover,button:focus-visible{
+  color:var(--accent);border-color:transparent;background:var(--tint);filter:none;
+}
+button:disabled{opacity:.45}
+button[data-cmd=bold],button[data-cmd=italic]{font:16px/1.2 Georgia,serif;min-width:35px}
+:is(#theme,#sheets){border-color:var(--line);max-width:100%;background:white}
+#start,#save.primary,#html.primary{color:var(--accent);background:var(--tint)}
+:is(#start,#save.primary,#html.primary):hover{background:color-mix(in srgb,var(--accent) 13%,white)}
+#status,main>p{width:min(94%,1140px);margin:16px auto;color:#687383;font-size:12px;line-height:1.75}
+#status:empty{display:none}
+[data-tool=write] :is(main>p,#status){max-width:800px}
+#paper{border:1px solid #e2e6ec;border-radius:5px;box-shadow:0 4px 18px #1c314009;min-height:calc(100vh - 176px);padding:clamp(24px,6vw,72px);width:94%;line-height:1.95;color:#1c2531;caret-color:var(--accent)}
+#paper :is(h1,h2){letter-spacing:-.025em;line-height:1.42;margin:.95em 0 .45em}
+#paper :is(h1,h2):first-child{margin-top:0}
+#paper h2{font-size:1.27em}
+#paper ul{padding-left:1.4em;margin:.2em 0}
+#paper li::marker{color:var(--accent)}
+#paper:empty:before{color:#919bac;pointer-events:none}
+[data-tool=grid] .bar + .bar,#viewport,[data-tool=grid] .row,#desk{width:min(94%,1140px);margin:16px auto}
+[data-tool=grid] .bar + .bar{border:1px solid var(--line);background:#fff;border-radius:8px;gap:0;margin-bottom:10px}
+#ref{min-width:68px;color:var(--accent);font-size:13px;border-right:1px solid var(--line)}
+#fx{border:0;background:transparent;padding:7px 13px}
+#viewport{margin:0 auto;max-height:max(42vh,calc(100vh - 270px));border-radius:7px}
+table{min-width:100%}th{background:#eef4f1;color:#465950;font-weight:600}
+td input.cell{font:14px/1.6 "Avenir Next","PingFang SC","Microsoft YaHei",sans-serif;color:#252d30;width:100%;min-width:130px}
+td input.cell.fx{color:var(--accent)}
+td:focus-within{box-shadow:inset 0 0 0 2px var(--accent)}
+td input.cell:focus{outline-offset:-2px;background:var(--tint)}
+#page,#num{font-size:13px;color:#637082;font-variant-numeric:tabular-nums}
+:is(.row,#controls) button{border-color:var(--line);background:#fff}
+#desk{grid-template-columns:minmax(240px,30%) minmax(0,1fr);gap:22px}
+#desk section{min-width:0}
+#outline{resize:vertical;min-height:42vh;padding:20px;line-height:1.85;font-size:15px;border-radius:9px;caret-color:var(--accent)}
+.slide{box-shadow:0 3px 10px #1e26300c;border:1px solid #2229350b;border-radius:9px}
+#controls{gap:10px}
+body.show #desk{margin:0;width:100%}
+body.show .slide{border:0;border-radius:0}
+@media(max-width:740px){
+  main>.bar:first-of-type{gap:2px;padding:7px 3vw;min-height:46px}
+  button,button.primary,select{font-size:13px;padding:5px 8px}
+  .push{margin-left:0}
+  main>p,#status{margin:12px auto}
+  #desk{grid-template-columns:100%;gap:12px}
+  #outline{min-height:140px;height:29vh;padding:14px}
+  #paper{padding:24px 20px;font-size:16px}
+  #viewport{max-height:56vh}
+  td input.cell{min-width:105px}
+  #controls{gap:5px}
+}
+@media(max-width:450px){
+  [data-tool=slides] :is(.bar button,.bar select){padding-inline:5px;font-size:12px}
+}
+@media print{
+  :root,body{background:white}
+  #paper,#desk{width:100%;margin:0}
+  #paper,.slide{border:0;box-shadow:none}
+}
+
+/* The workspace owns file selection, naming and export. */
+[data-tool=pixel] #save,[data-tool=cut] #export,
+:is([data-tool=pixel],[data-tool=cut],[data-tool=play]) #empty{display:none}
+:is([data-tool=pixel],[data-tool=cut]) #editor,
+[data-tool=play] :is(#stage,#list){width:min(94%,1140px);margin:20px auto}
+:is([data-tool=pixel],[data-tool=cut],[data-tool=play]) select{background:white;border-color:var(--line)}
+:is([data-tool=pixel],[data-tool=cut],[data-tool=play]) label{font-size:13px;color:#475465}
+[data-tool=pixel] :is(label,select){margin-left:12px}
+[data-tool=pixel] #info{margin-left:auto;font-size:13px;color:#637082}
+[data-tool=pixel] #width{width:86px;padding:5px 9px;font-size:14px}
+[data-tool=pixel] #stage{min-height:64vh;grid-template-columns:minmax(0,1fr);border:1px solid #e4e7eb}
+[data-tool=pixel] canvas{max-height:calc(100dvh - 222px);object-fit:contain}
+[data-tool=pixel] #wrap{max-width:100%;border-radius:2px;box-shadow:0 2px 10px #2325331a}
+[data-tool=cut] #clock{font-variant-numeric:tabular-nums}
+[data-tool=cut] #start,[data-tool=cut] #end{font-size:14px;background:white;border:1px solid var(--line);color:#222935}
+[data-tool=cut] #editor button{background:white;border-color:var(--line)}
+[data-tool=cut] #play,[data-tool=cut] #preview,[data-tool=pixel] #crop:not(:disabled){
+  color:var(--accent);background:var(--tint);border-color:transparent
+}
+[data-tool=cut] #editor p{color:#687383;font-size:12px}
+[data-tool=cut] #video{height:min(56vh,580px)}
+[data-tool=play] #open{display:inline-flex;background:var(--tint);color:var(--accent)}
+[data-tool=play] #stage{min-height:0;border-radius:11px;background:#101317}
+[data-tool=play] video{height:min(61vh,640px)}
+[data-tool=play] #list{overflow:hidden;border:1px solid var(--line);border-radius:9px;background:#fff}
+[data-tool=play] #list li:first-child button{border:0}
+[data-tool=play] #list button{font-size:14px;line-height:1.5;padding:11px 15px}
+[data-tool=play] #list button[aria-current=true],[data-tool=play] #list button:hover{color:#145943;background:#e7f5ee}
+[data-tool=play] #status{margin:0 8px;width:auto;max-width:44%;font-size:13px}
+[data-tool=play] main>.tips{color:#667180}
+@media(max-width:740px){
+  [data-tool=pixel] :is(label,select){margin:2px}
+  [data-tool=pixel] #light{width:88px}
+  [data-tool=pixel] #stage{padding:10px;min-height:42vh}
+  [data-tool=pixel] canvas{max-height:54dvh}
+  [data-tool=play] video,[data-tool=cut] #video{height:min(46dvh,72vw)}
+  [data-tool=play] #status{margin:3px 0 0;order:5;max-width:100%;flex-basis:100%;font-size:12px}
+  [data-tool=play] #captions{margin-left:auto}
+  [data-tool=cut] label.push{margin-left:auto}
+  [data-tool=cut] #editor .bar{display:grid;grid-template-columns:auto minmax(0,1fr)}
+  [data-tool=cut] #editor :is(#start,#end){width:100%;min-width:0}
+  [data-tool=cut] #editor #play,[data-tool=cut] #editor #preview{grid-column:1/-1}
+}

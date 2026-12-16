@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf9f6">
+  <meta name="description" content="在浏览器中打开文档、表格、演示、图片和视频，自动选择编辑器或播放器，文件在本机处理。">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self'">
+  <title>轻重构 · 工作台</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+      <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></symbol>
+      <symbol id="lock" viewBox="0 0 24 24"><path d="M12 2 3.8 5v6c0 5.5 3.5 9 8.2 11 4.7-2 8.2-5.5 8.2-11V5Z"/><path d="m8.5 11.5 2.5 2.6 4.7-5"/></symbol>
+      <symbol id="folder" viewBox="0 0 24 24"><path d="M3 18.5V5q0-1.6 1.6-1.6h4.6l2.5 3H19q2 0 2 2v2M3 19l2.7-8Q6 10 7.5 10h13q2 0 1.3 2l-2.2 7q-.3 1-1.5 1H4.5Q3 20 3 19Z"/></symbol>
+      <symbol id="write" viewBox="0 0 48 54">
+        <path fill="currentColor" d="M4 7a6 6 0 0 1 6-6h19l14 14v32a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6Z"/>
+        <path fill="#fff" opacity=".52" d="M29 1v9q0 5 5 5h9Z"/>
+        <path stroke="white" stroke-width="3" stroke-linecap="round" d="M14 23h19M14 30h19M14 37h12"/>
+      </symbol>
+      <symbol id="grid" viewBox="0 0 48 54">
+        <path fill="currentColor" d="M4 7a6 6 0 0 1 6-6h19l14 14v32a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6Z"/>
+        <path fill="#fff" opacity=".52" d="M29 1v9q0 5 5 5h9Z"/>
+        <g stroke="white" stroke-width="2.4"><rect x="13" y="21" width="21" height="18" rx="2.2" fill="none"/><path d="M13 27h21m-21 6h21M20 21v18"/></g>
+      </symbol>
+      <symbol id="slides" viewBox="0 0 48 54">
+        <path fill="currentColor" d="M4 7a6 6 0 0 1 6-6h19l14 14v32a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6Z"/>
+        <path fill="#fff" opacity=".52" d="M29 1v9q0 5 5 5h9Z"/>
+        <path fill="white" d="M22 20a10.5 10.5 0 1 0 11.5 11.5H22Z"/>
+        <path fill="white" d="M25 18.5V28h9.5a10.5 10.5 0 0 0-9.5-9.5Z"/>
+      </symbol>
+      <symbol id="pixel" viewBox="0 0 48 54">
+        <rect x="1" y="5" width="46" height="44" rx="8" fill="currentColor"/>
+        <circle cx="15" cy="18" r="4.5" fill="white"/>
+        <path d="M7 38l9-10 6 5 10-15 9 13v7a3 3 0 0 1-3 3H10q-3 0-3-3Z" fill="white"/>
+      </symbol>
+      <symbol id="cut" viewBox="0 0 48 54">
+        <rect x="1" y="5" width="46" height="44" rx="8" fill="currentColor"/>
+        <g fill="none" stroke="white" stroke-width="3.1" stroke-linecap="round">
+          <circle cx="15.5" cy="18" r="5"/><circle cx="15.5" cy="36" r="5"/>
+          <path d="M19 21.5 36 38M19 32.5 36 16"/>
+        </g>
+      </symbol>
+      <symbol id="play" viewBox="0 0 48 54">
+        <rect x="1" y="5" width="46" height="44" rx="8" fill="currentColor"/>
+        <path d="M18 17q0-2.4 2.4-1.1l15 9.6q2.4 1.5 0 3l-15 9.6Q18 39.4 18 37Z" fill="white"/>
+      </symbol>
+    </defs>
+  </svg>
+  <div id="home">
+    <header class="mast">
+      <div class="wrap top">
+        <a class="brand" href="./index.html"><img src="mark.svg" width="34" height="34" alt="">轻重构</a>
+        <nav aria-label="主导航">
+          <a aria-current="page" href="./index.html">工作台</a>
+          <a id="store" href="../store.html">应用商店<svg class="icon" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></svg></a>
+        </nav>
+        <button class="install" id="install" aria-label="安装到桌面" title="安装到桌面"><svg class="icon"><use href="#download"/></svg><span>安装到桌面</span></button>
+        <button class="round" id="help" aria-label="使用帮助" title="使用帮助"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.3 9A2.75 2.75 0 1 1 14 11c-1 .8-2 1.2-2 2.6m0 3h.01"/></svg></button>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="hero" aria-labelledby="heroHeading">
+        <img class="art" src="folder.svg" alt="" draggable="false">
+        <h1 id="heroHeading">打开文件，直接编辑</h1>
+        <p>文档、表格、演示、图片和视频，自动匹配工具</p>
+        <div class="actions">
+          <button class="primary" id="open"><svg class="icon"><use href="#folder"/></svg>打开本地文件<kbd id="shortcut">⌘ O</kbd></button>
+          <span>或将文件拖到这里</span>
+        </div>
+      </section>
+      <section class="new" aria-label="新建或打开文件">
+        <button data-new="write"><svg class="paper write"><use href="#write"/></svg><span>新建文档<small>轻写 · DOCX</small></span><svg class="icon"><use href="#plus"/></svg></button>
+        <button data-new="grid"><svg class="paper grid"><use href="#grid"/></svg><span>新建表格<small>轻表 · XLSX</small></span><svg class="icon"><use href="#plus"/></svg></button>
+        <button data-new="slides"><svg class="paper slides"><use href="#slides"/></svg><span>新建演示<small>轻演 · PPTX</small></span><svg class="icon"><use href="#plus"/></svg></button>
+        <button data-media="pixel"><svg class="paper pixel"><use href="#pixel"/></svg><span>编辑图片<small>轻图 · PNG / PSD</small></span><svg class="icon"><use href="#arrow"/></svg></button>
+        <button data-media="cut"><svg class="paper cut"><use href="#cut"/></svg><span>剪辑视频<small>轻剪 · MP4</small></span><svg class="icon"><use href="#arrow"/></svg></button>
+        <button data-media="play"><svg class="paper play"><use href="#play"/></svg><span>播放视频<small>轻播 · MP4 / WebM</small></span><svg class="icon"><use href="#arrow"/></svg></button>
+      </section>
+      <section aria-label="文件列表" class="library">
+        <div class="rail">
+          <button id="examplesTab" aria-pressed="true">示例文件</button>
+          <button id="recentTab" aria-pressed="false">最近打开</button>
+          <button id="clear" hidden>清空记录</button>
+          <div class="view" role="group" aria-label="显示方式">
+            <button id="listView" title="列表视图" aria-label="列表视图" aria-pressed="true"><svg viewBox="0 0 24 24" class="icon"><path d="M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5"/></svg></button>
+            <button id="gridView" title="网格视图" aria-label="网格视图" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="14" y="3.5" width="6.5" height="6.5" rx="1"/><rect x="3.5" y="14" width="6.5" height="6.5" rx="1"/><rect x="14" y="14" width="6.5" height="6.5" rx="1"/></svg></button>
+          </div>
+        </div>
+        <div id="examples" class="files"></div>
+        <div id="recents" class="files" hidden></div>
+        <p id="empty" hidden>还没有打开过本地文件</p>
+      </section>
+      <footer><svg class="icon"><use href="#lock"/></svg>文件仅在本机处理，不会上传</footer>
+    </main>
+  </div>
+  <input id="pick" type="file" hidden multiple>
+  <div id="work" hidden>
+    <header class="editbar">
+      <button id="back" aria-label="返回工作台" title="返回工作台"><svg class="icon"><use href="#arrow"/></svg><span>工作台</span></button>
+      <svg id="fileIcon" class="paper"></svg>
+      <input id="name" maxlength="150" aria-label="文件名" title="修改导出文件名" autocomplete="off" spellcheck="false">
+      <span id="state" role="status"></span>
+      <button id="switchTool" hidden></button>
+      <button id="export" class="primary" disabled><svg class="icon"><use href="#download"/></svg><span>导出副本</span></button>
+    </header>
+    <div id="surface"></div>
+  </div>
+  <div id="drop" hidden><svg class="icon"><use href="#folder"/></svg>松开鼠标，打开文件</div>
+  <div id="toast" role="status" hidden></div>
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <button class="round" aria-label="关闭"><svg class="icon"><use href="#close"/></svg></button>
+    <h2 id="guideTitle">在桌面打开文件</h2>
+    <div id="setup">
+      <p id="sourceNote"></p>
+      <ol>
+        <li>在桌面版 Chrome 中安装「轻重构」。可以使用地址栏的安装图标，或在浏览器菜单中选择安装。</li>
+        <li>右键点击本地文件，在「打开方式」里选择「轻重构」。首次打开时，请允许应用读取选中的文件。</li>
+        <li>想双击直接打开？在 Mac 上选择「显示简介」→「打开方式」→「轻重构」→「全部更改」。Windows 可在「打开方式」中选择「始终」。每种文件格式分别设置。</li>
+      </ol>
+      <button class="primary" id="prompt" hidden>安装轻重构</button>
+    </div>
+    <div id="tips">
+      <p>拖入文件即可打开。视频支持多选，也可以连同字幕一起拖入。点击顶部文件名可以修改导出名称。按 ⌘ S 或 Ctrl S 导出，关闭前请确认下载成功。</p>
+      <dl>
+        <dt>轻写 · DOC、DOCX、TXT、MD</dt><dd>可编辑段落、标题和基本文字格式。表格转为段落，不保留图片、批注和页眉。Markdown 按纯文本打开。旧版 Word 97–2003 DOC 仅提取正文，可能包含隐藏文字或修订。</dd>
+        <dt>轻表 · XLSX、CSV、TSV</dt><dd>每张表最多 2,000 行、26 列。支持基础公式，不保留图表、合并和样式，日期可能显示为数字。</dd>
+        <dt>轻演 · PPTX</dt><dd>按原版式预览，编辑原有文本框后导出副本。复杂版式和字体可能有差异。新建演示时，用单独一行的 --- 分页。</dd>
+        <dt>轻图 · PNG、JPG、JPEG、WebP、PSD</dt><dd>支持裁剪、旋转、调亮和缩小。PSD 只读取合成图，导出 PSD 时不保留图层、蒙版和透明度。</dd>
+        <dt>轻剪 · MP4</dt><dd>选择片段并导出，支持常规 H.264 视频和 AAC 音轨。实际起点会受关键帧影响，文件可能留有选区外的数据。</dd>
+        <dt>轻播 · MP4、WebM、MOV、M4V、MKV、OGV</dt><dd>支持连续播放和 SRT、VTT 字幕，解码能力取决于浏览器。播放 MP4 时，点击顶部的「剪辑视频」即可截取片段。</dd>
+      </dl>
+      <p>请保留原件。DOCX、XLSX、PPTX 上限 64 MiB，DOC 上限 6 MiB，纯文本上限 2 MiB。旧版 XLS、PPT 需先转成相应的新格式。</p>
+      <p>「最近打开」只在当前浏览器记住文件名和可用的本地文件引用。它不会保存编辑内容。可随时清空记录。</p>
+    </div>
+  </dialog>
+  <noscript>请启用 JavaScript 使用工作台。</noscript>
+</body>
+</html>

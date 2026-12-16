@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="轻重构工作台，在浏览器中编辑文档、表格、演示和图片，播放或剪辑视频。">
+<title>轻重构 · 工作台</title>
+<link rel="icon" href="mark.svg">
+<link rel="canonical" href="https://aicuc.github.io/LightRebuild/workspace/">
+<script>
+  // Keep the original project directory bookmarks usable.
+  const destination = ['#tools', '#more'].includes(location.hash) ? 'projects.html' : 'workspace/index.html';
+  location.replace(destination + location.search + location.hash);
+</script>
+<a href="workspace/index.html">进入工作台</a> · <a href="store.html">轻应用商店</a>
+</html>

@@ -18,7 +18,7 @@ body.show #desk{display:block}body.show #controls{position:fixed;bottom:8px;righ
 <div class="bar"><button id="open">打开提纲 / PPTX</button><button id="add">＋ 加一页</button>
 <select id="theme" aria-label="主题"><option>暖白</option><option>深海</option><option>森林</option></select>
 <button class="push" id="save">保存提纲</button><button id="pptx">导出 PPTX</button><button id="pdf">打印 / PDF</button><button class="primary" id="start">▶ 放映</button></div>
-<p class="noPrint format">PPTX 按原页序提取文字，导出为当前主题的可编辑文本框。图片、原版式和动画不保留。</p>
+<p class="noPrint format">单文件版只按提纲重排文字，不保留原图和版式。要按原版式打开 PPTX，请使用<a id="workspace" href="../workspace/index.html">轻重构工作台</a>。</p>
 <div id="desk">
 <textarea id="outline" aria-label="幻灯片提纲" spellcheck="false">一次轻装旅行
 两天，一只背包，一条海岸线。
@@ -33,6 +33,7 @@ body.show #desk{display:block}body.show #controls{position:fixed;bottom:8px;righ
 </div>
 <!-- script -->
 const input=$('outline'),deck=$('deck');
+if(location.protocol==='file:')$('workspace').href='https://aicuc.github.io/LightRebuild/workspace/';
 let index=0;
 function go(n){
   index=Math.max(0,Math.min(n,deck.children.length-1));

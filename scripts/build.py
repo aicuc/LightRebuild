@@ -2,6 +2,7 @@
 from pathlib import Path
 import json
 from store import storefront
+from workspace import build_workspace
 
 root = Path(__file__).resolve().parents[1]
 src = root / 'src'
@@ -36,3 +37,4 @@ for app in apps:
     '{{catalog}}', json.dumps(apps, ensure_ascii=False, indent=2)))
 
 storefront(apps, docs)
+build_workspace(src, docs)

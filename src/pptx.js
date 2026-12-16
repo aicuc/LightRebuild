@@ -1,4 +1,5 @@
 async function importPptx(file){
+  if(typeof openPresentation==='function')return openPresentation(file);
   const read=await unpack(file),presentation=await read('ppt/presentation.xml');
   const refs=await targets(read,'ppt','presentation.xml'),pages=[];
   const list=tags(presentation,'sldId');

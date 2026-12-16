@@ -37,6 +37,24 @@ NODE_PATH="$deps/node_modules" node tests/media.cjs
 
 格式测试用独立库检查导出的内容。媒体测试用两个隔离的 Chrome 会话和模拟设备检查双向通话、共享与挂断。测试可能访问公共 STUN 服务，同机测试无法覆盖不同运营商之间的网络条件。
 
+## 修改工作台
+
+网页外壳和文件分派位于 `src/workspace/`。独立工具生成完成后，`scripts/editors.py` 从六个单文件中提取界面和脚本，替换共用外壳，以适配离线网页及扩展的脚本安全策略。原版式演示的渲染与编辑位于 `src/workspace/layout.js` 和 `layout.css`，媒体工具的接入逻辑位于 `media.js`。用 `src/office.js` 读写原始 ZIP 条目。PWA 清单的扩展名、首页文件选择器和脚本路由应保持一致。
+
+`python3 scripts/build.py` 同时生成 `docs/workspace/`、`dist/LightRebuild-Chrome/` 和 `dist/LightRebuild-Chrome.zip`。运行 `python3 scripts/package-web.py --pages` 刷新 `docs/downloads/` 的网页和扩展下载包，CI 会对照构建内容核验。运行下列离线检查及交互回归，测试时使用合成文件。第二条浏览器测试前请在另一个终端按 README 启动本机服务。
+
+```sh
+python3 tests/workspace_test.py
+node --test tests/doc.test.cjs tests/office-zip.test.cjs
+NODE_PATH="$deps/node_modules" node tests/workspace.cjs
+BASE=http://127.0.0.1:4286/ NODE_PATH="$deps/node_modules" node tests/workspace.cjs
+BASE=http://127.0.0.1:4286/ NODE_PATH="$deps/node_modules" node tests/workspace-media.cjs
+"$deps/node_modules/.bin/playwright-core" install --no-shell chromium
+NODE_PATH="$deps/node_modules" node tests/extension.cjs
+```
+
+系统文件交付测试模拟 Chrome 的 `launchQueue`。实际桌面关联需另在目标系统安装网页应用并授权。扩展回归只会在临时浏览器配置中加载扩展。
+
 ## 修改 Mac 工具
 
 使用 Apple Silicon、macOS 14+、Swift 6 和 Python 3。进入对应目录，保留相邻的 `mac/MacToolShared`。Harbor SSH 首次构建需要下载 SwiftTerm 及其依赖。
@@ -53,7 +71,7 @@ cd mac/LightClean
 
 ## 应用上架
 
-商店由 `scripts/build.py` 生成，首页为 `docs/index.html`，原来的 `docs/store/index.html` 自动跳转到首页。完整项目目录由 `src/projects.html` 生成到 `docs/projects.html`。在 `src/store-info.json` 为每个可用工具写一句用途、搜索词和使用限制。外部包和仅供构建的源码留在项目目录。
+首页 `docs/index.html` 默认进入工作台，保留旧的项目目录锚点。商店由 `scripts/build.py` 生成到 `docs/store.html`，旧的 `docs/store/index.html` 自动跳转到商店。完整项目目录由 `src/projects.html` 生成到 `docs/projects.html`。在 `src/store-info.json` 为每个可用工具写一句用途、搜索词和使用限制。外部包和仅供构建的源码留在项目目录。
 
 下载文件及解压后所有文件合计必须分别不超过 100,000,000 字节，网页工具还保留 32 KiB 的单文件预算。普通构建无需联网。Mac 版本固定到已发布的 GitHub Release，商店不使用会随时间变化的 latest 链接。更新时先发布构建好的安装包，在目录中同步下载字节数，然后用真实版本号替换下例中的 v0.3.0。已上架的旧包未改变时保留原有记录。
 

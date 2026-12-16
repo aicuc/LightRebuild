@@ -133,24 +133,54 @@ async function unpack(file){
   const buf=await file.arrayBuffer(),v=new DataView(buf);
   const u16=i=>v.getUint16(i,true),u32=i=>v.getUint32(i,true);
   let end=buf.byteLength-22;
-  while(end>=0&&end>=buf.byteLength-65557&&u32(end)!==0x06054b50)end--;
-  ensure(end>=0&&u32(end)===0x06054b50&&u16(end+10)<=8192);
-  const entries=new Map();
-  let off=u32(end+16),budget=32*1024*1024;
-  for(let n=u16(end+10);n--;){
-    ensure(u32(off)===0x02014b50);
-    const len=u16(off+28),name=decodeBytes.decode(new Uint8Array(buf,off+46,len));
-    ensure(!entries.has(name)&&!(u16(off+8)&1));
-    entries.set(name,off);off+=46+len+u16(off+30)+u16(off+32);
+  const valid=i=>u32(i)===0x06054b50&&i+22+u16(i+20)===buf.byteLength;
+  while(end>=0&&end>=buf.byteLength-65557&&!valid(end))end--;
+  ensure(end>=0&&valid(end)&&!u32(end+4)&&u16(end+8)===u16(end+10)&&u16(end+10)<=8192);
+  const central=u32(end+16),MiB=2**20;
+  ensure(central+u32(end+12)===end);
+  function classic(p,length){
+    const stop=p+length;
+    while(p<stop){
+      ensure(p+4<=stop&&u16(p)!==1); // ZIP64 extra records use 64-bit sizes.
+      p+=4+u16(p+2);
+    }
+    ensure(p===stop);
   }
-  return async(name,optional=false)=>{
-    if(optional&&!entries.has(name))return null;
-    const i=entries.get(name);ensure(i!==undefined);
-    const method=u16(i+10),size=u32(i+24),at=u32(i+42);
-    budget-=size;
-    ensure(budget>=0&&size<=12*1024*1024,'文档 XML 超过轻量版上限');
-    ensure(u32(at)===0x04034b50&&(method===0||method===8));
-    const packed=new Uint8Array(buf,at+30+u16(at+26)+u16(at+28),u32(i+20));
+  const entries=new Map();
+  let off=central,budget=32*MiB,media=96*MiB;
+  for(let n=u16(end+10);n--;){
+    const i=off;
+    ensure(i+46<=end&&u32(i)===0x02014b50&&!u16(i+34));
+    const len=u16(i+28),flags=u16(i+8),at=u32(i+42),method=u16(i+10);
+    off+=46+len+u16(i+30)+u16(i+32);
+    ensure(off<=end&&at+30+len<=central&&u32(at)===0x04034b50);
+    const name=decodeBytes.decode(new Uint8Array(buf,i+46,len));
+    ensure(name&&!entries.has(name)&&!/(^\/|\\|\0|(^|\/)\.\.(\/|$))/.test(name));
+    ensure(len===u16(at+26)&&name===decodeBytes.decode(new Uint8Array(buf,at+30,len)));
+    ensure(!(flags&0x2041)&&flags===u16(at+6)&&(method===0||method===8)&&method===u16(at+8));
+    const from=at+30+len+u16(at+28),packed=u32(i+20),size=u32(i+24),check=u32(i+16);
+    let to=from+packed;
+    ensure(to<=central&&size!==0xffffffff&&(method||packed===size));
+    classic(i+46+len,u16(i+30));classic(at+30+len,u16(at+28));
+    // A streaming ZIP can put the checksum and sizes after the compressed data.
+    let meta=at+14;
+    if(flags&8){
+      meta=to+(u32(to)===0x08074b50?4:0);to=meta+12;
+    }
+    ensure(to<=central&&u32(meta)===check&&u32(meta+4)===packed&&u32(meta+8)===size);
+    entries.set(name,{method,size,check,packed:new Uint8Array(buf,from,packed),
+      local:new Uint8Array(buf,at,to-at),dir:new Uint8Array(buf,i,off-i)});
+  }
+  ensure(off===end);
+  let boundary=0;
+  for(const {local} of [...entries.values()].sort((a,b)=>a.local.byteOffset-b.local.byteOffset)){
+    ensure(local.byteOffset>=boundary);boundary=local.byteOffset+local.length;
+  }
+  async function extract(name,image){
+    ensure(entries.has(name));
+    const {method,size,check,packed}=entries.get(name);
+    if(image)ensure(size<=24*MiB&&(media-=size)>=0,'图片超过轻量版上限');
+    else ensure(size<=12*MiB&&(budget-=size)>=0,'文档 XML 超过轻量版上限');
     let bytes=packed;
     if(method===8){
       const reader=new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
@@ -163,18 +193,39 @@ async function unpack(file){
         ensure(cursor===size);
       }finally{await reader.cancel()}
     }
-    ensure(bytes.length===size&&crc(bytes)===u32(i+16));
-    const xml=decodeBytes.decode(bytes);
+    ensure(bytes.length===size&&crc(bytes)===check);
+    return bytes;
+  }
+  async function read(name,optional=false){
+    if(optional&&!entries.has(name))return null;
+    const xml=decodeBytes.decode(await extract(name));
     ensure(!/<!DOCTYPE|<!ENTITY/i.test(xml));
     const doc=new DOMParser().parseFromString(xml,'application/xml');
     ensure(!doc.getElementsByTagName('parsererror').length);return doc;
+  }
+  read.bytes=async name=>{
+    const bytes=await extract(name,true);
+    return bytes.buffer===buf?bytes.slice():bytes;
   };
+  read.repack=changes=>{
+    if(!changes.size)return file;
+    for(const [name,xml] of changes)ensure(entries.has(name)&&typeof xml==='string'&&/^ppt\/slides\/[^/]+\.xml$/i.test(name));
+    return zip(changes,'application/vnd.openxmlformats-officedocument.presentationml.presentation',entries);
+  };
+  return read;
 }
-function zip(parts,type){
+function zip(parts,type,original){
   let offset=0,central=0;
   const files=[],headers=[];
-  for(const [path,xml] of Object.entries(parts)){
-    const name=utf8.encode(path),data=utf8.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+xml);
+  for(const [path,part] of original||Object.entries(parts)){
+    if(original&&!parts.has(path)){
+      // Keep the exact local record, including compressed bytes and descriptors.
+      const dir=part.dir.slice();
+      new DataView(dir.buffer).setUint32(42,offset,true);
+      files.push(part.local);headers.push(dir);offset+=part.local.length;central+=dir.length;
+      continue;
+    }
+    const name=utf8.encode(path),data=utf8.encode(original?parts.get(path):'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+part);
     function header(dir){
       const n=dir?46:30,bytes=new Uint8Array(n+name.length),view=new DataView(bytes.buffer);
       const s=(i,x)=>view.setUint16(i,x,true),l=(i,x)=>view.setUint32(i,x,true);

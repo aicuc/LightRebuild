@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src blob: data:; media-src blob:; base-uri 'none'; form-action 'none'">
+<title>轻图 · LightRebuild</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#202321;--accent:#8147b9;--line:#deded8;--tint:color-mix(in srgb,var(--accent) 8%,white);font:15px/1.65 'Avenir Next','PingFang SC','Microsoft YaHei',sans-serif;color:var(--ink);background:#f6f6f2}
+body{margin:0}
+header,.bar,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header{padding:14px 4vw;background:white;border-bottom:1px solid var(--line);gap:16px}
+header a{font:bold 16px 'Trebuchet MS',sans-serif;color:inherit;text-decoration:none}
+header a:before{content:"";display:inline-block;width:17px;height:16px;background:#ed5725;clip-path:polygon(23% 0,65% 0,39% 68%,100% 68%,87% 100%,0 100%);margin-right:6px}
+header strong{border-left:1px solid var(--line);padding-left:16px;color:var(--accent);font-size:18px}
+header small{margin-left:auto}
+small,p,output{color:#60635f;font-size:13px}
+main{margin:22px auto;width:min(94%,1120px)}
+.bar{margin-bottom:18px}
+button,select,input,textarea{font:inherit;color:inherit;accent-color:var(--accent)}
+button,select,input:not([type=range]){background:white;border:1px solid #d6d8d3;border-radius:7px;padding:6px 13px}
+button,select{cursor:pointer;font-weight:550}
+button:hover,button:focus-visible{background:var(--tint);color:var(--accent);border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);color:white;border-color:var(--accent)}
+button.primary:hover{filter:brightness(.9)}
+.push{margin-left:auto}
+.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:22px}
+textarea{width:100%;padding:16px;border:1px solid var(--line);border-radius:10px;resize:vertical}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+output{display:block;margin:12px 0;overflow-wrap:anywhere}
+.empty{padding:10vh 5vw;text-align:center;border:1px dashed #bbbeb8;border-radius:16px;background:white}
+h1,h2{line-height:1.35;letter-spacing:-.03em}
+@media(max-width:620px){header small{display:none}.push{margin-left:0}.panel{padding:14px}button,select{font-size:14px}main{margin:15px auto}}
+@media print{header,.bar,output,.noPrint{display:none!important}body,:root{background:white}main{margin:0;width:100%}.panel{border:0;padding:0}}
+</style>
+<body data-tool="pixel">
+<main><style>
+#stage{display:grid;place-items:center;min-height:42vh;padding:18px;background:repeating-conic-gradient(#e3e3e0 0 25%,#f4f4f3 0 50%) 0/18px 18px;border-radius:10px}
+#wrap{position:relative;line-height:0;max-width:100%;overflow:hidden}
+canvas{max-width:100%;max-height:58vh;display:block;touch-action:none;cursor:crosshair}
+#box{position:absolute;border:2px solid white;box-shadow:0 0 0 1px #222,0 0 0 5000px #17162470;pointer-events:none}
+#width{width:105px}label{display:flex;gap:6px;align-items:center}
+</style>
+<div class="bar"><button class="primary" id="open">打开图片 / PSD</button><span id="info">PSD / PNG / JPEG / WebP</span>
+<button id="save" class="push primary" disabled>导出图片</button></div>
+<p>PSD 读取 RGB / 灰度合成图，导出白底 8 位 RGB 平面图。图层、蒙版和透明度不保留，请保留原件。</p>
+<div class="empty" id="empty"><h2>给照片换个构图</h2>打开一张图片，在画面上拖出要保留的区域。<p>最多 1600 万像素，导出不覆盖原图。</p></div>
+<section id="editor" hidden>
+<div class="bar">
+<button id="crop" disabled>应用裁剪</button><button id="rotate">↻ 旋转 90°</button><button id="reset">还原</button>
+<label>亮度 <input id="light" type="range" min="20" max="180" value="100"><span id="percent">100%</span></label>
+<label>输出宽度 <input id="width" type="number" min="1" step="1"> px</label>
+<select id="format" aria-label="导出格式"><option>PNG</option><option>JPEG</option><option>WebP</option><option>PSD</option></select></div>
+<div id="stage"><div id="wrap"><canvas id="image"></canvas><div hidden id="box"></div></div></div>
+</section>
+<output id="status" role="status"></output></main>
+<link rel="stylesheet" href="editor.css">
+<script src="editor.js"></script>
+<script src="media.js"></script>
+<script src="pixel.js"></script>
+</body>
+</html>

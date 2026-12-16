@@ -1,0 +1,379 @@
+'use strict';
+
+const paper=$('paper');
+const stats=()=>say(paper.innerText.replace(/\s/g,'').length+' 字 · 可打开 DOCX、UTF-8 TXT 或轻写 HTML。粘贴只保留文字。');
+paper.oninput=()=>{dirty=true;stats()};
+paper.onpaste=e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))};
+paper.ondrop=e=>e.preventDefault();
+for(const b of document.querySelectorAll('[data-cmd],[data-block]')){
+  b.onmousedown=e=>e.preventDefault();
+  b.onclick=()=>{paper.focus();document.execCommand(b.dataset.cmd||'formatBlock',false,b.dataset.block||null);paper.oninput()};
+}
+function clean(node){
+  if(node.nodeType===3)return document.createTextNode(node.data);
+  const tag=node.nodeName;
+  if(['SCRIPT','STYLE','TEMPLATE','IFRAME','OBJECT'].includes(tag))return document.createTextNode('');
+  const el=/^(H[1-6]|DIV|P|BR|B|STRONG|I|EM|UL|OL|LI|U|S)$/.test(tag)?document.createElement(tag):document.createDocumentFragment();
+  for(const child of node.childNodes)el.append(clean(child));
+  return el;
+}
+$('open').onclick=()=>pick('.txt,.md,.html,.docx',async f=>{
+  if(/\.docx$/i.test(f.name)){if(replaceOK())await importDocx(f);return}
+  if(f.size>2**21)throw Error('请使用 2 MiB 以内的文稿');
+  if(!replaceOK())return;
+  const text=await f.text();
+  if(/\.html$/i.test(f.name)){
+    const template=document.createElement('template');template.innerHTML=text;
+    const doc=template.content.querySelector('article');
+    if(!doc)throw Error('请使用轻写导出的 HTML 文稿');
+    paper.replaceChildren(clean(doc));
+  }else paper.innerText=text;
+  dirty=false;stats();
+});
+$('txt').onclick=()=>saveText(paper.innerText,'文稿.txt');
+$('pdf').onclick=()=>window.print();
+$('html').onclick=()=>{
+  const article=document.createElement('article');article.append(clean(paper));
+  saveText('<!doctype html><meta charset="utf-8"><title>文稿</title><style>article{max-width:42em;margin:8vh auto;padding:1em;font:17px/1.95 sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}</style>'+article.outerHTML,'文稿.html','text/html');
+  dirty=false;
+};
+stats();paper.focus();
+
+// ZIP entries are read on demand. Only XML parts ever reach the parser.
+const utf8=new TextEncoder(),decodeBytes=new TextDecoder('utf-8',{fatal:true});
+function ensure(ok,message='文件结构损坏、已加密或不受支持'){if(!ok)throw Error(message)}
+const crcTable=Uint32Array.from({length:256},(_,v)=>{
+  for(let i=0;i<8;i++)v=(v>>>1)^((v&1)?0xedb88320:0);
+  return v;
+});
+function crc(bytes){
+  let v=-1;
+  for(const b of bytes)v=crcTable[(v^b)&255]^(v>>>8);
+  return (v^-1)>>>0;
+}
+async function unpack(file){
+  ensure(file.size<=64*1024*1024,'Office 文件上限为 64 MiB');
+  const buf=await file.arrayBuffer(),v=new DataView(buf);
+  const u16=i=>v.getUint16(i,true),u32=i=>v.getUint32(i,true);
+  let end=buf.byteLength-22;
+  const valid=i=>u32(i)===0x06054b50&&i+22+u16(i+20)===buf.byteLength;
+  while(end>=0&&end>=buf.byteLength-65557&&!valid(end))end--;
+  ensure(end>=0&&valid(end)&&!u32(end+4)&&u16(end+8)===u16(end+10)&&u16(end+10)<=8192);
+  const central=u32(end+16),MiB=2**20;
+  ensure(central+u32(end+12)===end);
+  function classic(p,length){
+    const stop=p+length;
+    while(p<stop){
+      ensure(p+4<=stop&&u16(p)!==1); // ZIP64 extra records use 64-bit sizes.
+      p+=4+u16(p+2);
+    }
+    ensure(p===stop);
+  }
+  const entries=new Map();
+  let off=central,budget=32*MiB,media=96*MiB;
+  for(let n=u16(end+10);n--;){
+    const i=off;
+    ensure(i+46<=end&&u32(i)===0x02014b50&&!u16(i+34));
+    const len=u16(i+28),flags=u16(i+8),at=u32(i+42),method=u16(i+10);
+    off+=46+len+u16(i+30)+u16(i+32);
+    ensure(off<=end&&at+30+len<=central&&u32(at)===0x04034b50);
+    const name=decodeBytes.decode(new Uint8Array(buf,i+46,len));
+    ensure(name&&!entries.has(name)&&!/(^\/|\\|\0|(^|\/)\.\.(\/|$))/.test(name));
+    ensure(len===u16(at+26)&&name===decodeBytes.decode(new Uint8Array(buf,at+30,len)));
+    ensure(!(flags&0x2041)&&flags===u16(at+6)&&(method===0||method===8)&&method===u16(at+8));
+    const from=at+30+len+u16(at+28),packed=u32(i+20),size=u32(i+24),check=u32(i+16);
+    let to=from+packed;
+    ensure(to<=central&&size!==0xffffffff&&(method||packed===size));
+    classic(i+46+len,u16(i+30));classic(at+30+len,u16(at+28));
+    // A streaming ZIP can put the checksum and sizes after the compressed data.
+    let meta=at+14;
+    if(flags&8){
+      meta=to+(u32(to)===0x08074b50?4:0);to=meta+12;
+    }
+    ensure(to<=central&&u32(meta)===check&&u32(meta+4)===packed&&u32(meta+8)===size);
+    entries.set(name,{method,size,check,packed:new Uint8Array(buf,from,packed),
+      local:new Uint8Array(buf,at,to-at),dir:new Uint8Array(buf,i,off-i)});
+  }
+  ensure(off===end);
+  let boundary=0;
+  for(const {local} of [...entries.values()].sort((a,b)=>a.local.byteOffset-b.local.byteOffset)){
+    ensure(local.byteOffset>=boundary);boundary=local.byteOffset+local.length;
+  }
+  async function extract(name,image){
+    ensure(entries.has(name));
+    const {method,size,check,packed}=entries.get(name);
+    if(image)ensure(size<=24*MiB&&(media-=size)>=0,'图片超过轻量版上限');
+    else ensure(size<=12*MiB&&(budget-=size)>=0,'文档 XML 超过轻量版上限');
+    let bytes=packed;
+    if(method===8){
+      const reader=new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+      bytes=new Uint8Array(size);let cursor=0;
+      try{
+        while(true){
+          const {value,done}=await reader.read();if(done)break;
+          ensure(cursor+value.length<=size);bytes.set(value,cursor);cursor+=value.length;
+        }
+        ensure(cursor===size);
+      }finally{await reader.cancel()}
+    }
+    ensure(bytes.length===size&&crc(bytes)===check);
+    return bytes;
+  }
+  async function read(name,optional=false){
+    if(optional&&!entries.has(name))return null;
+    const xml=decodeBytes.decode(await extract(name));
+    ensure(!/<!DOCTYPE|<!ENTITY/i.test(xml));
+    const doc=new DOMParser().parseFromString(xml,'application/xml');
+    ensure(!doc.getElementsByTagName('parsererror').length);return doc;
+  }
+  read.bytes=async name=>{
+    const bytes=await extract(name,true);
+    return bytes.buffer===buf?bytes.slice():bytes;
+  };
+  read.repack=changes=>{
+    if(!changes.size)return file;
+    for(const [name,xml] of changes)ensure(entries.has(name)&&typeof xml==='string'&&/^ppt\/slides\/[^/]+\.xml$/i.test(name));
+    return zip(changes,'application/vnd.openxmlformats-officedocument.presentationml.presentation',entries);
+  };
+  return read;
+}
+function zip(parts,type,original){
+  let offset=0,central=0;
+  const files=[],headers=[];
+  for(const [path,part] of original||Object.entries(parts)){
+    if(original&&!parts.has(path)){
+      // Keep the exact local record, including compressed bytes and descriptors.
+      const dir=part.dir.slice();
+      new DataView(dir.buffer).setUint32(42,offset,true);
+      files.push(part.local);headers.push(dir);offset+=part.local.length;central+=dir.length;
+      continue;
+    }
+    const name=utf8.encode(path),data=utf8.encode(original?parts.get(path):'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+part);
+    function header(dir){
+      const n=dir?46:30,bytes=new Uint8Array(n+name.length),view=new DataView(bytes.buffer);
+      const s=(i,x)=>view.setUint16(i,x,true),l=(i,x)=>view.setUint32(i,x,true);
+      l(0,dir?0x02014b50:0x04034b50);
+      if(dir){s(4,20);l(42,offset)}
+      const b=dir?6:4;
+      s(b,20);s(b+8,33);l(b+10,crc(data));l(b+14,data.length);l(b+18,data.length);s(b+22,name.length);
+      bytes.set(name,n);return bytes;
+    }
+    const local=header(false),dir=header(true);
+    files.push(local,data);headers.push(dir);offset+=local.length+data.length;central+=dir.length;
+  }
+  const tail=new DataView(new ArrayBuffer(22));
+  tail.setUint32(0,0x06054b50,true);
+  for(const pos of [8,10])tail.setUint16(pos,headers.length,true);
+  tail.setUint32(12,central,true);tail.setUint32(16,offset,true);
+  return new Blob([...files,...headers,tail.buffer],{type});
+}
+const tags=(node,name)=>Array.from(node?.getElementsByTagNameNS('*',name)||[]);
+const first=(node,name)=>node?.getElementsByTagNameNS('*',name)[0];
+const attr=(node,name)=>Array.from(node?.attributes||[]).find(a=>a.localName===name)?.value;
+const esc=s=>String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const officeNS='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+function relations(items){
+  return '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+items.map(([kind,path],i)=>`<Relationship Id="rId${i+1}" Type="${officeNS}/${kind}" Target="${esc(path)}"/>`).join('')+'</Relationships>';
+}
+async function targets(read,dir,doc){
+  const map=new Map();
+  for(const rel of tags(await read(dir+'/_rels/'+doc+'.rels'),'Relationship')){
+    if(attr(rel,'TargetMode')==='External')continue;
+    const path=attr(rel,'Target');
+    if(path&&!path.includes('..'))map.set(attr(rel,'Id'),path.startsWith('/')?path.slice(1):dir+'/'+path);
+  }
+  return map;
+}
+function officeFile(name,family,root,files,types){
+  const mime='application/vnd.openxmlformats-officedocument.';
+  files['_rels/.rels']=relations([['officeDocument',root]]);
+  files['[Content_Types].xml']='<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+
+    Object.entries(types).map(([path,kind])=>`<Override PartName="/${path}" ContentType="${mime+kind}+xml"/>`).join('')+'</Types>';
+  download(zip(files,mime+family),name);
+}
+
+async function importDocx(file){
+  const read=await unpack(file),doc=await read('word/document.xml');
+  const body=first(doc,'body');ensure(body);
+  const nodes=document.createDocumentFragment();
+  const paragraphs=tags(body,'p');
+  ensure(paragraphs.length<15000&&tags(body,'r').length<100000,'文稿段落或文本片段过多');
+  for(const p of paragraphs){
+    const style=attr(first(p,'pStyle'),'val')||'';
+    const el=document.createElement(/^(title|heading1|标题1)$/i.test(style)?'h1':/^(heading2|标题2|subtitle)$/i.test(style)?'h2':'div');
+    if(first(p,'numPr'))el.append('• ');
+    for(const run of tags(p,'r')){
+      let parent=el;
+      for(const key of ['b','i','u']){
+        const prop=first(first(run,'rPr'),key);
+        if(prop&&!['0','false','none','off'].includes(attr(prop,'val'))){
+          const wrapper=document.createElement(key);parent.append(wrapper);parent=wrapper;
+        }
+      }
+      for(const child of run.children){
+        if(child.localName==='t')parent.append(child.textContent);
+        if(child.localName==='tab')parent.append('\t');
+        if(['br','cr'].includes(child.localName))parent.append(document.createElement('br'));
+      }
+    }
+    if(!el.textContent)el.append(document.createElement('br'));
+    nodes.append(el);
+  }
+  ensure(nodes.textContent.trim()||!first(body,'drawing'),'此文件没有可编辑文字，无法导入纯图片文档');
+  paper.replaceChildren(nodes);dirty=false;stats();
+}
+$('docx').onclick=()=>{
+  let data='',runs='',style='';
+  function finish(force=false){
+    if(force||runs)data+='<w:p>'+(style?`<w:pPr><w:pStyle w:val="${style}"/></w:pPr>`:'')+runs+'</w:p>';
+    runs='';style='';
+  }
+  function textRun(text,props){
+    const lines=text.split('\n');
+    lines.forEach((t,i)=>{
+      if(i)finish(true);
+      if(t)runs+=`<w:r><w:rPr>${props}</w:rPr><w:t xml:space="preserve">${esc(t)}</w:t></w:r>`;
+    });
+  }
+  function walk(node,props=''){
+    if(node.nodeType===3){textRun(node.data,props);return}
+    const tag=node.nodeName;
+    if(tag==='BR'){runs+='<w:r><w:br/></w:r>';return}
+    const block=/^(H[1-6]|DIV|P|LI)$/.test(tag);
+    if(block){finish();if(/^H/.test(tag))style=tag==='H1'?'Heading1':'Heading2'}
+    if(tag==='LI')textRun('• ',props);
+    if(['B','STRONG'].includes(tag))props+='<w:b/>';
+    if(['I','EM'].includes(tag))props+='<w:i/>';
+    if(tag==='U')props+='<w:u w:val="single"/>';
+    for(const child of node.childNodes)walk(child,props);
+    if(block)finish(true);
+  }
+  walk(paper);finish();
+  const w='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  officeFile('文稿.docx','wordprocessingml.document','word/document.xml',{
+    'word/document.xml':`<w:document xmlns:w="${w}"><w:body>${data||'<w:p/>'}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:body></w:document>`,
+    'word/_rels/document.xml.rels':relations([['styles','styles.xml']]),
+    'word/styles.xml':`<w:styles xmlns:w="${w}"><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>${[1,2].map(i=>`<w:style w:type="paragraph" w:styleId="Heading${i}"><w:name w:val="heading ${i}"/><w:basedOn w:val="Normal"/><w:pPr><w:outlineLvl w:val="${i-1}"/></w:pPr><w:rPr><w:b/><w:sz w:val="${i===1?40:30}"/></w:rPr></w:style>`).join('')}</w:styles>`
+  },{'word/document.xml':'wordprocessingml.document.main','word/styles.xml':'wordprocessingml.styles'});
+  dirty=false;
+};
+
+
+'use strict';
+
+// Read only the two streams needed for the main story of Word 97–2003 files.
+// No object activation, formatting, macro execution, or scanning of stale sectors.
+// https://learn.microsoft.com/openspecs/office_file_formats/ms-doc/01d5d8c4-cf9c-4ef9-80fd-439e763cfe01
+async function readLegacyDoc(file) {
+  const unsupported = '无法读取此旧版 DOC，请用原软件另存为 DOCX。';
+  function check(ok, message = unsupported) { if (!ok) throw Error(message); }
+  check(file.size <= 6 * 1024 * 1024, '旧版 DOC 最大支持 6 MiB。请先另存为 DOCX。');
+  const source = new Uint8Array(await file.arrayBuffer());
+  const wide = new TextDecoder('utf-16le', {fatal:true, ignoreBOM:true});
+  const narrow = new TextDecoder('windows-1252');
+  const u16 = (b,p) => b[p] + b[p+1]*256;
+  const u32 = (b,p) => u16(b,p) + u16(b,p+2)*65536;
+  const end = 0xfffffffe;
+  check(u32(source,0) === 0xe011cfd0 && u32(source,4) === 0xe11ab1a1);
+  const sectorSize = 2 ** u16(source,30);
+  check(u16(source,28) === 0xfffe && [512,4096].includes(sectorSize) && u16(source,32) === 6);
+  check(source.length % sectorSize === 0 && u32(source,56) === 4096);
+  const sectors = source.subarray(sectorSize);
+  function block(bytes,index,size) {
+    check(Number.isInteger(index) && (index+1)*size <= bytes.length);
+    return bytes.subarray(index*size, (index+1)*size);
+  }
+
+  // Within the size budget, ordinary documents fit the header's 109 FAT slots.
+  const count = u32(source,44);
+  check(count > 0 && count <= 109 && !u32(source,72));
+  const fat = new Uint8Array(count*sectorSize);
+  for (let i=0; i<count; i++) {
+    fat.set(block(sectors,u32(source,76+4*i),sectorSize), i*sectorSize);
+  }
+  function chain(index, length, bytes = sectors, links = fat, size = sectorSize) {
+    const parts = [], seen = new Set();
+    const limit = length ?? bytes.length;
+    check(limit <= bytes.length);
+    while (index !== end) {
+      check(!seen.has(index) && parts.length*size < limit && (index+1)*4 <= links.length);
+      seen.add(index);
+      parts.push(block(bytes,index,size));
+      index = u32(links,4*index);
+    }
+    if (length !== undefined) check(parts.length === Math.ceil(length/size));
+    const data = new Uint8Array(parts.length*size);
+    parts.forEach((part,i) => data.set(part,i*size));
+    return data.subarray(0,length);
+  }
+
+  // Only inspect direct children of the root. Embedded documents have their own
+  // storage trees and may also have streams named WordDocument or 1Table.
+  const dir = chain(u32(source,48));
+  check(dir[66] === 5);
+  const entries = new Map(), ids = [u32(dir,76)], seen = new Set();
+  while (ids.length) {
+    const id = ids.pop();
+    if (id === 0xffffffff) continue;
+    check(id > 0 && !seen.has(id));
+    seen.add(id);
+    const entry = block(dir,id,128);
+    ids.push(u32(entry,68),u32(entry,72));
+    if (entry[66] !== 2) continue;
+    const len = u16(entry,64);
+    check(len >= 2 && len <= 64 && len % 2 === 0);
+    entries.set(wide.decode(entry.subarray(0,len-2)),entry);
+  }
+  let mini, miniFat;
+  function stream(name) {
+    const entry = entries.get(name);
+    check(entry);
+    const size = u32(entry,120), first = u32(entry,116);
+    if (size >= 4096) return chain(first,size);
+    mini ??= chain(u32(dir,116),u32(dir,120));
+    miniFat ??= chain(u32(source,60),u32(source,64)*sectorSize);
+    return chain(first,size,mini,miniFat,64);
+  }
+
+  const word = stream('WordDocument');
+  const flags = u16(word,10);
+  check(u16(word,0) === 0xa5ec && u16(word,2) >= 0xc1 && u16(word,32) === 14 && u16(word,62) === 22);
+  check(!(flags & 0x8100), '无法打开加密的 DOC。请先解密并另存为 DOCX。');
+  const table = stream(flags & 0x200 ? '1Table' : '0Table');
+  const chars = u32(word,76), start = u32(word,418), stop = start + u32(word,422);
+  check(chars <= 1000000 && stop <= table.length && start < stop);
+  let pos = start;
+  while (pos < stop && table[pos] === 1) pos += 3 + u16(table,pos+1);
+  check(table[pos] === 2 && pos+5 <= stop);
+  const size = u32(table,pos+1), pieces = (size-4)/12;
+  pos += 5;
+  check(pos+size === stop && Number.isInteger(pieces) && pieces > 0 && pieces <= 50000);
+  check(u32(table,pos) === 0 && u32(table,pos+4*pieces) >= chars);
+  const parts = [];
+  for (let i=0; i<pieces; i++) {
+    const from = u32(table,pos+4*i), to = Math.min(chars,u32(table,pos+4*i+4));
+    if (from >= chars) break;
+    check(to > from);
+    const fc = u32(table,pos+4*(pieces+1)+8*i+2);
+    const compressed = !!(fc & 0x40000000);
+    const offset = (fc & 0x3fffffff) / (compressed ? 2 : 1);
+    const last = offset + (to-from)*(compressed ? 1 : 2);
+    check(Number.isInteger(offset) && offset >= u32(word,24) && last <= word.length);
+    parts.push((compressed ? narrow : wide).decode(word.subarray(offset,last)));
+  }
+  // Keep field results and discard field instructions, including nested ones.
+  const fields = [];
+  let hidden = 0, text = '';
+  for (const ch of parts.join('')) {
+    if (ch === '\x13') { fields.push(true); hidden++; }
+    else if (ch === '\x14') {
+      if (fields.at(-1)) { hidden--; fields[fields.length-1] = false; }
+    } else if (ch === '\x15') { if (fields.pop()) hidden--; }
+    else if (!hidden) text += ch;
+  }
+  text = text.replace(/[\x0b\x0c\r]/g,'\n').replaceAll('\x07','\t')
+    .replace(/[\x00-\x08\x0e-\x1f]/g,'').replace(/\n$/,'');
+  check(text.trim(), '这份旧版 DOC 没有可提取的正文。请尝试另存为 DOCX。');
+  check(text.split('\n').length < 15000, '旧版 DOC 段落过多。请先拆分文稿。');
+  return text;
+}

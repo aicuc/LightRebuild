@@ -6,13 +6,48 @@
 
 这里用 AI 辅助开发，把这些常用操作重新做成独立的小工具。11 款网页工具中，10 款下载单个 HTML 就能断网用，轻会需要联网。另有 7 款 Mac 工具和 7 个独立作品。
 
-**[逛轻应用商店](https://aicuc.github.io/LightRebuild/)**　·　[全部项目](https://aicuc.github.io/LightRebuild/projects.html)　·　[更多作品](#更多作品)　·　[下载发布版](https://github.com/aicuc/LightRebuild/releases/latest)　·　[提议下一款](https://github.com/aicuc/LightRebuild/issues/new?template=idea.yml)　·　[参与开发](CONTRIBUTING.md)
+**[打开工作台](https://aicuc.github.io/LightRebuild/workspace/index.html)**　·　[轻应用商店](https://aicuc.github.io/LightRebuild/store.html)　·　[全部项目](https://aicuc.github.io/LightRebuild/projects.html)　·　[更多作品](#更多作品)　·　[下载发布版](https://github.com/aicuc/LightRebuild/releases/latest)　·　[提议下一款](https://github.com/aicuc/LightRebuild/issues/new?template=idea.yml)　·　[参与开发](CONTRIBUTING.md)
 
 <br clear="right">
 
+## 一个入口，六个工具
+
+在[工作台](https://aicuc.github.io/LightRebuild/workspace/index.html)拖入文件，或按 ⌘ O / Ctrl O 选择。文件在本机处理。文档、表格、演示可以从空白页和示例开始。按 ⌘ S / Ctrl S 导出副本，关闭前请检查下载结果，原件不会被覆盖。
+
+| 拖入的文件 | 自动打开 | 可用操作 |
+| --- | --- | --- |
+| DOCX、DOC、TXT、MD | 轻写 | 编辑段落和标题，导出 DOCX |
+| XLSX、CSV、TSV | 轻表 | 编辑单元格与常用公式，导出 XLSX |
+| PPTX | 轻演 | 按原坐标预览图文，点选文字修改，使用缩略图翻页、放映或打印 |
+| JPG、JPEG、PNG、WebP、PSD | 轻图 | 裁剪、旋转、调整亮度与尺寸 |
+| MP4、WebM、MOV、M4V、MKV、OGV | 轻播 | 多选视频连续播放，可同时拖入 SRT 或 VTT 字幕。实际解码取决于浏览器 |
+| MP4 | 轻剪 | 在轻播顶部点「剪辑视频」直接截取片段，或从工作台点「剪辑视频」选文件 |
+
+**已有演示请用工作台打开。** 导出 PPTX 副本时只重写改过的页面，保留原图和备注。复杂字体、图表和动画的预览可能与 PowerPoint 有差异。新建演示使用提纲模式，每页首行做标题，单独一行 `---` 分页。
+
+### 安装与离线使用
+
+| 入口 | 使用方法 |
+| --- | --- |
+| 桌面应用 | 用 Chrome 打开[工作台](https://aicuc.github.io/LightRebuild/workspace/index.html)，点击「安装到桌面」。首次缓存完成后，六个工具可离线使用。 |
+| 离线网页 | [下载网页包](https://aicuc.github.io/LightRebuild/downloads/LightRebuild-Web.zip)，解压后用 Chrome 打开 `LightRebuild/index.html`。内含工作台和 11 款独立网页工具。 |
+| Chrome 扩展 | [下载扩展包](https://aicuc.github.io/LightRebuild/downloads/LightRebuild-Chrome.zip)并解压。在 `chrome://extensions` 开启开发者模式，选择「加载已解压的扩展程序」，选中含 `manifest.json` 的文件夹。在工具栏点击轻重构即可离线打开。 |
+
+也可在 Mac 上双击源码目录里的 `打开办公台.command`，或从仓库根目录启动服务，用 Chrome 打开[本机工作台](http://127.0.0.1:4286/workspace/index.html)。
+
+```sh
+python3 -m http.server 4286 --bind 127.0.0.1 --directory docs
+```
+
+安装后先在 Finder 右键一份 DOCX 文件，选择「打开方式 → 轻重构」。确认可用后，如要让双击默认打开，可在「显示简介 → 打开方式」选择轻重构，再选「全部更改」。对 XLSX 和 PPTX 分别设置。Windows 下可在「打开方式」中选择「始终」。注册文件关联需要安装网页版，并由使用者决定默认打开方式，详见 [Chrome 文件处理说明](https://developer.chrome.com/docs/capabilities/web-apis/file-handling)。也可以把 `docs/` 整体部署到 HTTPS 站点，入口为 `workspace/index.html`。
+
+- TXT、MD、CSV 和 TSV 使用 UTF-8 编码。旧版 Word 97–2003 DOC（最多 6 MiB）可尝试提取正文，原排版不保留，隐藏或修订文字可能出现，分享前请核对。旧版 XLS、PPT 需先转换。
+- 剪辑支持常规 H.264 / AAC 的 MP4。起点受关键帧影响，片段文件可能留有选区外的数据。
+- 「最近打开」最多列出 8 个文件，支持文件句柄的浏览器可在本地记住文件引用，重新打开可能需要授权。普通文件选择器的记录只在当前标签页有效。清空记录不会删除原文件。编辑内容不会自动保存。
+
 ## 轻应用商店
 
-[进入商店](https://aicuc.github.io/LightRebuild/) 后，可以搜应用名、文件格式或常用软件名，例如 Word、PS、剪映。点击应用图标查看详情、保存离线版或收藏。收藏只保存在当前浏览器。用键盘按 `/` 定位搜索框。
+[进入商店](https://aicuc.github.io/LightRebuild/store.html) 后，可以搜应用名、文件格式或常用软件名，例如 Word、PS、剪映。点击应用图标查看详情、保存离线版或收藏。收藏只保存在当前浏览器。用键盘按 `/` 定位搜索框。
 
 **每款应用的下载文件和解压后文件总大小均不超过 100 MB**（100,000,000 字节）。网页只计算单个 HTML 文件，Mac 版同时核对 ZIP、解压后的文件大小和 SHA-256。限制不含操作系统、浏览器或用户数据。[运行内存单独测量](BENCHMARKS.md)。
 
@@ -20,12 +55,12 @@
 
 ## 今天想完成什么？
 
-点击工具名直接使用。在[商店首页](https://aicuc.github.io/LightRebuild/)点击应用名称，选择「下载离线版」保存单个文件，或[打包下载 11 款网页工具](https://github.com/aicuc/LightRebuild/releases/latest/download/LightRebuild-Web.zip)。编辑内容不会自动保存，关闭前请导出。
+点击工具名直接使用。在[商店首页](https://aicuc.github.io/LightRebuild/store.html)点击应用名称，选择「下载离线版」保存单个文件，或[打包下载 11 款网页工具](https://aicuc.github.io/LightRebuild/downloads/LightRebuild-Web.zip)。编辑内容不会自动保存，关闭前请导出。
 
 | 工具 | 从这里开始 | 输出与使用范围 |
 | --- | --- | --- |
 | [轻写 Write](https://aicuc.github.io/LightRebuild/apps/write.html) | 打开 DOCX 或文本，选中一行设为标题，加粗重点或列出清单 | DOCX、轻写 HTML、TXT、打印为 PDF |
-| [轻演 Slides](https://aicuc.github.io/LightRebuild/apps/slides.html) | 打开 PPTX，或用独占一行的 `---` 分页，首行做标题，按方向键放映 | PPTX、TXT 提纲、打印为 PDF |
+| [轻演 Slides](https://aicuc.github.io/LightRebuild/apps/slides.html) | 单文件版按提纲重排，首行做标题，`---` 分页。保留原版式请用[工作台](https://aicuc.github.io/LightRebuild/workspace/index.html) | PPTX、TXT 提纲、打印为 PDF |
 | [轻表 Grid](https://aicuc.github.io/LightRebuild/apps/grid.html) | 打开 XLSX 或粘贴数据，试试 `=B2*C2` 或 `=SUM(D2:D8)` | XLSX、UTF-8 CSV，CSV 可选保留公式或只导出结果 |
 | [轻图 Pixel](https://aicuc.github.io/LightRebuild/apps/pixel.html) | 打开 PSD 或照片、框选裁剪、旋转、调亮、按宽度缩小 | 合并图层的 PSD、PNG、JPEG、浏览器支持的 WebP |
 | [轻剪 Cut](https://aicuc.github.io/LightRebuild/apps/cut.html) | 标记起止时间，保留原声或静音，直接复制音视频数据 | 普通 MP4，H.264 视频与可选 AAC 音轨 |
@@ -43,11 +78,11 @@
 | 格式 | 可以读写 | 主要限制 |
 | --- | --- | --- |
 | DOCX | 段落、标题、粗体、斜体、下划线 | 表格转为文字，不保留图片、页眉和批注 |
-| PPTX | 按页提取标题与正文，导出可编辑的 16∶9 幻灯片 | 按当前主题重排，原版式、插图和动画不保留，最多 200 页 |
+| PPTX | 工作台可在原版式上改字，导出副本 | 最多 200 页。图表和动画等对象预览有限。单文件版仅提取文字并按所选主题重排 |
 | XLSX | 多工作表、文字、数值、四则运算及 SUM、AVERAGE、MIN、MAX 区域公式 | 其他公式尽量读取缓存结果或转为文字。日期可能显示为数字，图表、复杂样式、合并单元格和宏不保留 |
 | PSD | 读取 8 或 16 位 RGB、灰度合成图，可裁剪、旋转、调亮和缩放 | 需要文件含合成预览。导出为白底、合并后的 8 位 RGB，不保留图层、蒙版或透明度 |
 
-- Office 文件限 64 MiB，单个 XML 部件限 12 MiB，读取总量限 32 MiB，不支持加密。轻表最多 32 张表，每张 2000 行 × 26 列，合计最多 10 万个非空单元格。
+- Office 文件限 64 MiB，单个 XML 部件限 12 MiB，XML 读取总量限 32 MiB，单张图片限 24 MiB，图片总量限 96 MiB，不支持加密。轻表最多 32 张表，每张 2000 行 × 26 列，合计最多 10 万个非空单元格。
 - 轻图限 1600 万像素，PSD 文件限 128 MiB。轻剪不支持剪映工程。轻剪限 2 GiB、单段非分片 MP4，每轨最多 25 万个样本。部分播放器会忽略时间边界，文件可能保留选区外的关键帧或声音，**不要用它删除敏感内容**。
 
 ### 两个人怎样开会？
@@ -87,7 +122,7 @@
 ## 如何让它一直小下去？
 
 - **先写一句任务。** 例如「把一段访谈从第 15 秒截到第 40 秒」。如果需要一整页设置，先看看能删掉什么。
-- **单独下载，按需运行。** 网页版复用浏览器，原生工具复用系统框架。没有统一启动器或必装的后台服务。联网型工具按功能访问指定的服务器、视频站点或订阅服务。
+- **单独下载，按需运行。** 网页版复用浏览器，原生工具复用系统框架。六款工具可共用工作台，独立版仍能单独打开。联网型工具按功能访问指定的服务器、视频站点或订阅服务。
 - **同时量磁盘和内存。** 网页单文件以 32 KiB 为当前预算。提交改动时给出可复核的读数，参考[体积和内存实测](BENCHMARKS.md)。
 
 ## 一起重构

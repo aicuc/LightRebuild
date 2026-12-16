@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "轻重构 · 工作台",
+  "version": "1.1.0",
+  "description": "从工具栏打开文档、表格、演示和图片，播放或剪辑视频。所有文件均在本机处理。",
+  "icons": {
+    "16": "icon-16.png",
+    "32": "icon-32.png",
+    "48": "icon-48.png",
+    "128": "icon-128.png"
+  },
+  "action": {
+    "default_title": "打开轻重构工作台"
+  },
+  "background": { "service_worker": "background.js" }
+}

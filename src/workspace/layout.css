@@ -1,0 +1,56 @@
+/* The original slide content has a fixed coordinate system, scaled uniformly. */
+.original .layout-mode{font-weight:600;font-size:14px;margin-left:7px;color:#3a4251}
+.original .layout-mode:before{content:'';display:inline-block;width:13px;height:9px;border:1.8px solid #eb672c;border-radius:2px;margin-right:9px;vertical-align:0}
+.original #desk{width:min(96%,1440px);max-width:none;grid-template-columns:clamp(145px,16vw,215px) minmax(0,1fr);gap:2.4vw;align-items:start;margin:0 auto}
+.original #desk section{width:100%;max-width:calc(max(330px,100dvh - 207px) * var(--ratio));justify-self:center}
+.original .format,.original #status{width:min(94%,1410px);max-width:none;margin:11px auto}
+.original #status{text-align:center}
+.filmstrip{height:calc(100dvh - 149px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;display:flex;flex-direction:column;gap:14px;padding:3px 7px 12px 2px}
+.filmstrip button.slide-thumb{display:grid;grid-template-columns:20px minmax(0,1fr);align-items:start;gap:7px;padding:0;border:0;flex:none;width:100%;text-align:right;color:#808795;font:13px/1.5 'Avenir Next',sans-serif}
+.thumb-image,.original-page{position:relative;aspect-ratio:var(--ratio);background:#fff;width:100%;overflow:hidden}
+.thumb-image{border-radius:4px;box-shadow:0 0 0 1px #ccd2db;pointer-events:none}
+.slide-thumb:hover .thumb-image{box-shadow:0 0 0 2px #fba47e}
+.slide-thumb[aria-current=page] .thumb-image{box-shadow:0 0 0 2.5px #ea5a20}
+.slide-thumb[aria-current=page] .thumb-number{color:#cf4814;font-weight:700}
+.original-page{box-shadow:0 2px 15px #20274014,0 0 0 1px #242d3910;border-radius:4px}
+.original-page:not(.active){display:none}
+.layout-canvas{position:absolute;inset:0;overflow:hidden;transform:scale(var(--zoom,0));transform-origin:0 0;line-height:1;background:white;color:#1c2028;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.layout-picture,.layout-shape,.layout-text{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+.layout-picture{pointer-events:none}
+.layout-shape{pointer-events:none;inset:auto}
+.layout-text{display:flex;flex-direction:column;pointer-events:auto;cursor:text}
+.layout-lines{flex:none;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.layout-run{position:relative;outline:none;white-space:inherit;cursor:text}
+.layout-run:empty:after{content:'\200b'}
+.layout-text:hover{box-shadow:inset 0 0 0 1.6px #ff8e56b8}
+.layout-text:focus-within{box-shadow:inset 0 0 0 2px #f67130}
+.layout-run:focus{outline:none;background:#ec9a451a}
+.layout-table{width:100%;height:100%;border-collapse:collapse}
+.layout-table td{border:1px solid #cbd5e1;padding:5px;overflow-wrap:anywhere;font-size:16px}
+.original #controls{margin:13px 0 0}
+.original.show .filmstrip,.original.show .format{display:none}
+.original.show #desk,.original.show main,.original.show #desk section{width:min(100vw,calc(100dvh * var(--ratio)));margin:0 auto;max-width:none}
+.original.show main{min-height:100dvh;display:grid;align-content:center}
+.original.show .original-page{border-radius:0}
+.original.show #controls{opacity:0}
+.original.show #controls:hover,.original.show #controls:focus-within{opacity:1;background:white;padding:3px;border-radius:6px}
+@media(max-width:740px){
+  .original #desk{display:flex;flex-direction:column-reverse;gap:16px;align-items:center}
+  .original .filmstrip{height:auto;flex-direction:row;gap:9px;padding:6px;width:100%;align-self:start}
+  .original .filmstrip button.slide-thumb{width:112px;display:block}
+  .original .thumb-image{display:block}.thumb-number{display:none}
+  .original .layout-mode{display:none}
+  .original #desk section{max-width:none}
+  .original .format,.original #status{line-height:1.6}
+  .original #controls{justify-content:center}
+  .original #desk .layout-text{user-select:text}
+}
+.printing .original-page:not(.active){display:block}
+@media print{
+  .original .filmstrip,.original #controls,.original main>.bar,.original .format{display:none!important}
+  .original main,.original #desk,.original #desk section{margin:0;display:block;width:100%;max-width:none}
+  .original-page,.original-page:not(.active){display:block;border-radius:0;box-shadow:none;break-after:page}
+  .original-page:last-child{break-after:auto}
+  .layout-canvas{position:static;transform:none}
+  .layout-text:focus-within,.layout-text:hover,.layout-run:focus{box-shadow:none;background:none}
+}

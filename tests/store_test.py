@@ -46,7 +46,7 @@ class StoreTests(unittest.TestCase):
             store.validate(lock, apps)
 
     def test_generated_store(self):
-        page = (ROOT/'docs/index.html').read_text()
+        page = (ROOT/'docs/store.html').read_text()
         items, _ = json.JSONDecoder().raw_decode(page.split('const apps=', 1)[1])
         catalog = json.loads((store.SRC/'catalog.json').read_text())
         self.assertEqual({a['id'] for a in items},

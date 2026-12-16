@@ -1,5 +1,22 @@
 # 体积与内存
 
+## 工作台
+
+本次构建的 `docs/workspace/` 静态资源合计 213,916 字节，含六款工具、旧版 DOC 正文读取器、PPTX 原版式预览、图标和离线缓存脚本。Chrome 扩展 ZIP 为 86,809 字节，解压后共 196,703 字节。未计浏览器和用户文件。
+
+可在 `python3 scripts/build.py` 后复核磁盘体积。
+
+```sh
+python3 - <<'PYTHON'
+from pathlib import Path
+from zipfile import ZipFile
+print(sum(f.stat().st_size for f in Path('docs/workspace').rglob('*') if f.is_file()))
+package = Path('dist/LightRebuild-Chrome.zip')
+with ZipFile(package) as bundle:
+    print(package.stat().st_size, sum(f.file_size for f in bundle.infolist()))
+PYTHON
+```
+
 ## 单文件网页
 
 每款网页独立包含样式、脚本和界面。表中是实际文件字节数及打开默认首页后的 JavaScript 堆读数。Chrome 158.0.8127.108，Apple Silicon，1340 × 920，无扩展，初始界面、未导入文件，手动回收垃圾后读取。每轮使用同一个标签依次导航。以下为 v0.3.0 单次空载实测，轻会未接通。
