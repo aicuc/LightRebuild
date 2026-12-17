@@ -2,11 +2,14 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
   <meta name="theme-color" content="#faf9f6">
   <meta name="description" content="在浏览器中打开文档、表格、演示、图片和视频，自动选择编辑器或播放器，文件在本机处理。">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self'">
   <title>轻重构 · 工作台</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="轻重构">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="icon" href="mark.svg">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
@@ -134,12 +137,25 @@
   </div>
   <div id="drop" hidden><svg class="icon"><use href="#folder"/></svg>松开即可在新标签中打开</div>
   <div id="toast" role="status" hidden></div>
+  <dialog id="mobileSave" aria-labelledby="copyTitle">
+    <h2 id="copyTitle">另存为</h2>
+    <strong id="copyName"></strong>
+    <p>原文件保持不变。请确认副本已保存，再关闭编辑标签。</p>
+    <button class="primary" id="copyDownload">下载副本</button>
+    <button id="copyShare" hidden>存储到文件或分享</button>
+    <button id="copyCancel">取消</button>
+  </dialog>
   <dialog id="guide" aria-labelledby="guideTitle">
     <button class="round" aria-label="关闭"><svg class="icon"><use href="#close"/></svg></button>
     <h2 id="guideTitle">在桌面打开文件</h2>
     <div id="setup">
       <p id="sourceNote"></p>
-      <ol>
+      <ol id="phoneInstructions" hidden>
+        <li>在 iPhone 上，用 Safari 打开此页，点分享菜单中的「添加到主屏幕」。</li>
+        <li>在安卓手机上，用浏览器菜单中的「添加到主屏幕」或「安装应用」。</li>
+        <li>点「打开本地文件」选文档，或从图片和视频入口选择媒体。没有原文件写入权限时，请用「另存为」下载副本。</li>
+      </ol>
+      <ol id="desktopInstructions">
         <li>在桌面版 Chrome 中安装「轻重构」。可以使用地址栏的安装图标，或在浏览器菜单中选择安装。</li>
         <li>右键点击本地文件，在「打开方式」里选择「轻重构」。首次打开时，请允许应用读取选中的文件。</li>
         <li>想双击直接打开？在 Mac 上选择「显示简介」→「打开方式」→「轻重构」→「全部更改」。Windows 可在「打开方式」中选择「始终」。每种文件格式分别设置。</li>
@@ -147,6 +163,7 @@
       <button class="primary" id="prompt" hidden>安装轻重构</button>
     </div>
     <div id="tips">
+      <p id="phoneTips" hidden>手机上可点「＋」新建标签，左右滑动切换标签栏。放映时左右滑动翻页，点「结束放映」退出。请在切到其他应用前另存重要修改。</p>
       <p>可以一次拖入多种文件，每个文件会在独立标签中打开。点标签栏的「＋」新建工作台标签，在里面新建、打开或拖入文件。按住 Shift 点「＋」可另开一个工作台窗口。点左侧「工作台」返回首页，按 ⌘ O 或 Ctrl O 直接选文件。选择「播放视频」可多选创建播放列表，或将视频和字幕一起拖入。</p>
       <p><strong>撤销和重做</strong>　每个标签都有独立的编辑记录。按 ⌘Z 或 Ctrl+Z 撤销，加按 Shift 重做，也可用 Ctrl+Y。</p>
       <p><strong>保存</strong>　橙色圆点表示有修改未保存。按 ⌘S 或 Ctrl+S 直接保存到原文件。更改顶部名称只影响另存和导出。若 Chrome 尚未授权，点「允许写入」完成授权并保存。</p>

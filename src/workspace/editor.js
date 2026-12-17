@@ -4,6 +4,9 @@
 const $ = id => document.getElementById(id);
 const tool = document.body.dataset.tool;
 const say = message => {
+  if (tool === 'slides' && matchMedia('(pointer: coarse)').matches) {
+    message = message.replace(/(?:放映时用 ← → 翻页，Esc 退出|用 ← → 翻页，放映时按 Esc 退出)/,'放映时左右滑动翻页');
+  }
   // The file picker belongs to the workspace and accepts a narrower set.
   $('status').textContent = tool === 'write' ? message.replace(/可打开 .*?。/, '') : message;
 };
@@ -148,9 +151,9 @@ async function generateOutput(format) {
   return result;
 }
 
-async function saveEditor({token,format,direct,copyOnly}) {
+async function saveEditor({token,format,direct,copyOnly,mobile}) {
   if (!session.ready || session.loading || session.pending || tool === 'play') {
-    if (token) send('prepared',{token,error:'编辑器正忙，请稍后重试。'});
+    if (token) send(mobile ? 'mobileCopy' : 'prepared',{token,error:'编辑器正忙，请稍后重试。'});
     return;
   }
   try {
@@ -162,7 +165,7 @@ async function saveEditor({token,format,direct,copyOnly}) {
     }
     const {blob,ext,warning,note} = await generateOutput(format);
     if (token) {
-      send('prepared',{token,blob,warning,note});
+      send(mobile ? 'mobileCopy' : 'prepared',{token,blob,format,warning,note});
       return;
     }
     const stem = session.name.replace(/\.(docx?|xlsx?|pptx?|txt|md|csv|tsv|html|png|jpe?g|webp|psd|mp4)$/i, '')
@@ -176,7 +179,7 @@ async function saveEditor({token,format,direct,copyOnly}) {
     send('saved',{name,value:dirty});
   } catch (error) {
     const message = error.message || '导出失败，请重试。';
-    if (token) send('prepared',{token,error:message});
+    if (token) send(mobile ? 'mobileCopy' : 'prepared',{token,error:message});
     else send('error',{message});
     if (session.pending?.token === token) session.pending = null;
   }
@@ -282,6 +285,7 @@ async function openEditor({mode, file, files, name}) {
 }
 
 addEventListener('DOMContentLoaded', () => {
+  if (matchMedia('(pointer: coarse)').matches) installTouchControls();
   if (tool === 'slides') $('outline').placeholder = '第一行输入标题，下一行开始写正文。';
   addEventListener('keydown', e => {
     if (!(e.metaKey || e.ctrlKey) || e.altKey || e.isComposing) return;
@@ -422,4 +426,31 @@ function installExports() {
       }
     };
   }
+}
+
+function installTouchControls() {
+  if (tool === 'play') document.querySelector('.tips').textContent = '轻点视频显示播放控件，点下方列表切换视频。';
+  if (tool === 'slides') {
+    let origin;
+    deck.addEventListener('touchstart',e=>{
+      origin = document.body.classList.contains('show') && e.touches.length===1 ? e.touches[0] : null;
+    },{passive:true});
+    deck.addEventListener('touchend',e=>{
+      if (!origin || !document.body.classList.contains('show')) return;
+      const end=e.changedTouches[0], dx=end.clientX-origin.clientX, dy=end.clientY-origin.clientY;
+      origin=null;
+      if (Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.6) go(index+(dx<0 ? 1 : -1));
+    },{passive:true});
+    deck.addEventListener('touchcancel',()=>{origin=null;});
+  }
+  // Keep the edited row inside the scrollable viewport after the keyboard
+  // changes the frame size. Never move the caret or interrupt composition.
+  function revealInput() {
+    const el=document.activeElement;
+    if (el?.matches('.cell,#fx,#outline,.layout-run,input[type=number]')) {
+      el.scrollIntoView({block:'nearest',inline:'nearest'});
+    }
+  }
+  addEventListener('resize',()=>requestAnimationFrame(revealInput));
+  document.addEventListener('focusin',()=>requestAnimationFrame(revealInput));
 }

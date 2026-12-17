@@ -3,6 +3,27 @@
 const $ = id => document.getElementById(id);
 const web = ['http:', 'https:'].includes(location.protocol);
 const local = location.protocol === 'file:';
+const touchDevice = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+const phone = touchDevice && Math.min(screen.width,screen.height)<=1024;
+if (phone) {
+  document.documentElement.classList.add('touch');
+  $('install').title = '添加到主屏幕';
+  $('install').setAttribute('aria-label','添加到主屏幕');
+  $('install').querySelector('span').textContent = '装到手机';
+  $('phoneTips').hidden = $('phoneInstructions').hidden = false;
+  $('desktopInstructions').hidden = true;
+  $('prompt').textContent = '安装到主屏幕';
+  // iOS can shrink just the visual viewport while a keyboard is open.
+  function fitKeyboard() {
+    const viewport = window.visualViewport;
+    if (!viewport || Math.abs(viewport.scale-1)>0.02) return;
+    const reduced = innerHeight-viewport.height>100;
+    document.documentElement.classList.toggle('keyboard',reduced);
+    document.documentElement.style.setProperty('--available',viewport.height+'px');
+  }
+  window.visualViewport?.addEventListener('resize',fitKeyboard);
+  fitKeyboard();
+}
 const tools = {
   write: {name:'文档', kind:'文字文档', types:['docx','doc','txt','md'], example:'项目会议纪要', info:'标题、段落与列表'},
   grid: {name:'表格', kind:'电子表格', types:['xlsx','xls','csv','tsv'], example:'办公用品采购表', info:'单价计算与自动求和'},
@@ -266,7 +287,7 @@ function activate(tab) {
     return;
   }
   tab.frame.id = 'editor';
-  tab.frame.inert = false;
+  tab.frame.inert = phone && !tab.ready;
   if (tab.started) send(tab,{type:'visibility',active:true});
   updateToolbar();
 }
@@ -409,6 +430,7 @@ addEventListener('message', event => {
     clearTimeout(tab.timeout);
     delete tab.view;
     tab.ready = true;
+    tab.frame.inert = tab!==session;
     tab.legacyWrite = !!event.data.legacyWrite;
     tab.animated = !!event.data.animated;
     tab.imageFormat = event.data.imageFormat;
@@ -423,6 +445,8 @@ addEventListener('message', event => {
     labelTabs();
     if (tab.ready) rememberCurrent(tab);
     if (tab === session) updateToolbar();
+  } else if (type === 'mobileCopy' && phone && tab.job?.mobile && tab.job.token===event.data.token) {
+    offerMobileCopy(tab,event.data);
   } else if (type === 'requestExport' && tab === session && tab.ready && !tab.job) {
     const format = tab.id === 'pixel' ? event.data.format : undefined;
     if (tab.id === 'pixel' && !['png','jpeg','webp','psd'].includes(format)) return;
@@ -538,6 +562,10 @@ function extensionsFor(id) {
 const picker = $('pick');
 function configurePicker(id) {
   picker.accept = extensionsFor(id).join(',');
+  if (phone && id) {
+    const media = {pixel:'image/jpeg,image/png,image/webp',cut:'video/mp4',play:'video/*'};
+    if (media[id]) picker.accept += ','+media[id];
+  }
   picker.multiple = !id || id === 'play';
   picker.dataset.tool = id || '';
 }
@@ -616,7 +644,7 @@ if (window.launchQueue?.setConsumer) {
 
 let installer;
 function guide(setup) {
-  $('guideTitle').textContent = setup ? '在桌面打开文件' : '使用帮助';
+  $('guideTitle').textContent = setup ? (phone ? '添加到主屏幕' : '在桌面打开文件') : '使用帮助';
   $('tips').hidden = setup;
   $('setup').hidden = !setup;
   $('guide').showModal();
@@ -650,10 +678,11 @@ $('prompt').onclick = async () => {
   if ((await prompt.userChoice).outcome === 'accepted') $('guide').close();
 };
 function installed() {
+  if (phone) { $('install').hidden = true; return; }
   $('install').querySelector('span').textContent = '设置打开方式';
   $('install').setAttribute('aria-label', '设置打开方式');
   $('install').title = '设置打开方式';
   $('setup').querySelector('li').hidden = true;
 }
 addEventListener('appinstalled', installed);
-if (matchMedia('(display-mode: standalone)').matches) installed();
+if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) installed();

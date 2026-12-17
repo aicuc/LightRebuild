@@ -106,14 +106,17 @@ const mediaEditor = (() => {
     // A pending play() may start after a tab switch. Never resume on activation.
     element.addEventListener('play', () => { if (!session.active) pause(); });
     return new Promise((resolve, reject) => {
+      // On phones a paused video can expose metadata before downloading
+      // its first frame. Do not block the controls on a playback gesture.
+      const ready = matchMedia('(pointer: coarse)').matches ? 'loadedmetadata' : 'loadeddata';
       function done() {
-        element.removeEventListener('loadeddata', done);
+        element.removeEventListener(ready, done);
         element.removeEventListener('error', done);
         if (element.error || !element.videoWidth || !Number.isFinite(element.duration) || element.duration <= 0) {
           reject(Error('无法解码此视频，请尝试常规 H.264 / AAC 的 MP4 文件。'));
         } else resolve();
       }
-      element.addEventListener('loadeddata', done);
+      element.addEventListener(ready, done);
       element.addEventListener('error', done);
       load();
       if (!session.active) pause();

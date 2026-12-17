@@ -206,3 +206,36 @@ dialog .primary{margin-top:20px;font-size:14px;padding:10px 16px}
   .new button span{font-size:13px}.new{gap:7px}.new button{padding:13px 1%}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Coarse-pointer layouts keep the file switcher and the editor on screen. */
+.touch #work{height:calc(var(--available,100dvh) - var(--strip-height));padding-bottom:env(safe-area-inset-bottom)}
+.touch #name{font-size:16px;min-height:40px}
+.touch :is(#back,#tabOpen,#tabListButton,.view button,.round){min-width:40px;min-height:40px}
+.touch .tab-close{width:36px;height:36px}
+.touch .editbar button,.touch #tabList button{min-height:42px}
+.touch .editbar{padding-block:4px;min-height:51px}
+.touch #saveAs.primary{background:var(--accent);color:white;border-color:transparent}
+.touch #install{min-width:40px;min-height:40px}
+.touch #toast{bottom:calc(16px + env(safe-area-inset-bottom))}
+.touch.keyboard #tabbar:has(~ #work:not([hidden])){display:none}
+.touch.keyboard #work{height:var(--available,100dvh)}
+#mobileSave{width:min(92vw,390px);padding:22px}
+#copyName{display:block;overflow-wrap:anywhere;margin:0 0 8px}
+#mobileSave button{width:100%;min-height:46px;border-radius:10px;font-weight:600}
+#copyShare{background:#fff2eb;color:#ad3c15;margin-top:9px}
+#copyCancel{margin-top:6px;color:#63665f}
+@media(max-width:490px){
+  .touch .top{gap:4px}.touch .brand{font-size:17px}
+  .touch nav{margin-left:4px}.touch #store{font-size:13px}
+  .touch .rail{gap:12px}
+  .touch .file-tab{min-width:138px}
+  .touch .install span{display:inline;font-size:12px}
+  .touch .install .icon{width:16px}
+  .touch .install{gap:4px}
+  .touch .new button{min-height:92px;justify-content:center}
+}
+@media(max-width:370px){.touch .top nav{display:none}.touch .rail>button{font-size:14px}}
+@media(pointer:coarse) and (orientation:landscape) and (max-height:520px){
+  .touch{--strip-height:40px}
+  .touch #tabs{padding-top:2px}
+}

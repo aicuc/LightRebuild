@@ -36,6 +36,9 @@ function showSaveAction(tab) {
   grant.hidden = button.hidden || !tab.needsGrant;
   if (button.hidden) return;
   const {handle,format} = saveTarget(tab);
+  const downloadOnly = phone && !handle;
+  button.hidden = downloadOnly;
+  copy.classList.toggle('primary',downloadOnly);
   button.title = handle ? '保存到原文件「' + handle.name + '」（' + saveShortcut + '）' :
     '无法直接写入，请使用「另存为」';
   copy.title = '另存为 ' + format.toUpperCase() + '（' + saveAsShortcut + '）';
@@ -107,6 +110,11 @@ async function requestSave(tab, saveAs = false, grant = false) {
     return notify(reason + '，请点「另存为」保存为 ' + format.toUpperCase() + '。');
   }
   if (saveAs && typeof window.showSaveFilePicker !== 'function') {
+    if (phone) {
+      tab.job = {token:++saveSequence,mobile:true};
+      updateToolbar();
+      return send(tab,{type:'prepareWrite',token:tab.job.token,format,mobile:true});
+    }
     notify('当前环境无法选择保存位置，将下载副本。');
     return send(tab,{type:'save',format,copyOnly:!!handle});
   }
@@ -175,4 +183,43 @@ async function writeResult(tab,data) {
     if (writer) { try { await writer.abort(); } catch { /* The stream may already be closed. */ } }
     saveError(tab,error);
   }
+}
+
+
+// Generate before opening the chooser. The second tap supplies fresh user
+// activation for Web Share, including after asynchronous image encoding.
+function offerMobileCopy(tab,{blob,token,format,error}) {
+  tab.job = null;
+  send(tab,{type:'writeResult',token,ok:false});
+  if (tab===session) updateToolbar();
+  if (error || !(blob instanceof Blob)) return notify(error || '无法生成副本。');
+  const dialog = $('mobileSave');
+  if (tab!==session || dialog.open) return notify('请回到原标签重新另存。');
+  const file = new File([blob],suggestedName(tab,format),{type:blob.type});
+  $('copyName').textContent = file.name;
+  const payload = {files:[file]};
+  let share = false;
+  try { share = !!navigator.share && !!navigator.canShare?.(payload); } catch {}
+  $('copyShare').hidden = !share;
+  $('copyShare').onclick = async () => {
+    try { await navigator.share(payload); dialog.close(); }
+    catch (e) { if (e.name!=='AbortError') notify('此设备无法分享该格式，请下载副本。'); }
+  };
+  $('copyDownload').onclick = () => {
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(file);
+    link.href = url;
+    link.download = file.name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    dialog.close();
+    notify('已请求下载「'+file.name+'」，原文件未改动。');
+  };
+  $('copyCancel').onclick = () => dialog.close();
+  dialog.onclose = () => {
+    if (!dialog.open) $('copyDownload').onclick = $('copyShare').onclick = null;
+  };
+  dialog.showModal();
 }
