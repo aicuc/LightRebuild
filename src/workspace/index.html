@@ -10,6 +10,7 @@
   <link rel="icon" href="mark.svg">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="style.css">
+  <script src="save.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -18,6 +19,7 @@
       <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
       <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
       <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+      <symbol id="saveIcon" viewBox="0 0 24 24"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 0v6h9V3M7 21v-7h10v7"/></symbol>
       <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></symbol>
       <symbol id="lock" viewBox="0 0 24 24"><path d="M12 2 3.8 5v6c0 5.5 3.5 9 8.2 11 4.7-2 8.2-5.5 8.2-11V5Z"/><path d="m8.5 11.5 2.5 2.6 4.7-5"/></symbol>
       <symbol id="folder" viewBox="0 0 24 24"><path d="M3 18.5V5q0-1.6 1.6-1.6h4.6l2.5 3H19q2 0 2 2v2M3 19l2.7-8Q6 10 7.5 10h13q2 0 1.3 2l-2.2 7q-.3 1-1.5 1H4.5Q3 20 3 19Z"/></symbol>
@@ -124,7 +126,8 @@
       <input id="name" maxlength="150" aria-label="文件名" title="修改导出文件名" autocomplete="off" spellcheck="false">
       <span id="state" role="status"></span>
       <button id="switchTool" hidden></button>
-      <button id="export" class="primary" disabled><svg class="icon"><use href="#download"/></svg><span>导出副本</span></button>
+      <button id="export" disabled><svg class="icon"><use href="#download"/></svg><span>导出副本</span></button>
+      <button id="saveFile" class="primary" disabled><svg class="icon"><use href="#saveIcon"/></svg><span>保存</span></button>
     </header>
     <div id="surface"></div>
   </div>
@@ -143,10 +146,13 @@
       <button class="primary" id="prompt" hidden>安装轻重构</button>
     </div>
     <div id="tips">
-      <p>可以一次拖入多种文件，每个文件会在独立标签中打开。点标签栏的「＋」新建工作台标签，在里面新建、打开或拖入文件。按住 Shift 点「＋」可另开一个工作台窗口。点左侧「工作台」返回首页，按 ⌘ O 或 Ctrl O 直接选文件。橙色圆点表示有修改未导出。选择「播放视频」可多选创建播放列表，或将视频和字幕一起拖入。点击顶部文件名可以修改导出名称。按 ⌘ S 或 Ctrl S 导出，关闭前请确认下载成功。</p>
+      <p>可以一次拖入多种文件，每个文件会在独立标签中打开。点标签栏的「＋」新建工作台标签，在里面新建、打开或拖入文件。按住 Shift 点「＋」可另开一个工作台窗口。点左侧「工作台」返回首页，按 ⌘ O 或 Ctrl O 直接选文件。选择「播放视频」可多选创建播放列表，或将视频和字幕一起拖入。</p>
+      <p><strong>撤销和重做</strong>　每个标签都有独立的编辑记录。按 ⌘Z 或 Ctrl+Z 撤销，加按 Shift 重做，也可用 Ctrl+Y。</p>
+      <p><strong>保存</strong>　橙色圆点表示有修改未保存。按 ⌘S 或 Ctrl+S 保存当前文件，首次写入时请允许 Chrome 访问。按住 Shift 再保存可另存为。新建、改名或无法直接写回的文件会先让你选择位置。不支持选择位置时会下载副本。</p>
+      <p>「导出副本」会保留原件。如果保存 DOCX 或 XLSX 需要简化内容，覆盖前会提示确认。图片保存会重新编码，可能丢失动画和元数据。PSD 需另存，视频剪辑只导出片段。</p>
       <dl>
-        <dt>轻写 · DOC、DOCX、TXT、MD</dt><dd>可编辑段落、标题和基本文字格式。表格转为段落，不保留图片、批注和页眉。Markdown 按纯文本打开。旧版 Word 97–2003 DOC 仅提取正文，可能包含隐藏文字或修订。</dd>
-        <dt>轻表 · XLS、XLSX、CSV、TSV</dt><dd>每张表最多 2,000 行、26 列。支持基础公式，不保留图表、合并和样式，日期可能显示为数字。</dd>
+        <dt>轻写 · DOC、DOCX、TXT、MD</dt><dd>可编辑段落、标题和基本文字格式。表格显示为段落。保存 DOCX 时会尝试保留原图、批注和页眉。Markdown 按纯文本打开。旧版 Word 97–2003 DOC 仅提取正文，可能包含隐藏文字或修订。</dd>
+        <dt>轻表 · XLS、XLSX、CSV、TSV</dt><dd>每张表最多 2,000 行、26 列。支持基础公式，日期可能显示为数字。保存 XLSX 时会尝试保留图表、合并区域和样式。</dd>
         <dt>轻演 · PPT、PPTX</dt><dd>可预览、改字和放映。旧版 PPT 尽量还原文字和图片，部分对象、动画和备注不保留。复杂版式和字体可能有差异。新建演示时，用单独一行的 --- 分页。</dd>
         <dt>轻图 · PNG、JPG、JPEG、WebP、PSD</dt><dd>支持裁剪、旋转、调亮和缩小。PSD 只读取合成图，导出 PSD 时不保留图层、蒙版和透明度。</dd>
         <dt>轻剪 · MP4</dt><dd>选择片段并导出，支持常规 H.264 视频和 AAC 音轨。实际起点会受关键帧影响，文件可能留有选区外的数据。</dd>

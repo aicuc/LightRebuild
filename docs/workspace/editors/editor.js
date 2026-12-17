@@ -20,12 +20,12 @@ const send = (type, detail = {}) => {
 Object.defineProperty(window, 'dirty', {
   get() { return session.modified; },
   set(value) {
-    if (value === session.modified) return;
+    if (value === session.modified || (!value && session.capturing)) return;
     session.modified = value;
     if (session.ready) send('dirty', {value});
   }
 });
-const replaceOK = () => !dirty || confirm('当前编辑尚未导出，确定替换吗？');
+const replaceOK = () => !dirty || confirm('当前编辑尚未保存，确定替换吗？');
 
 function setActive(active) {
   session.active = active;
@@ -67,46 +67,135 @@ function pick(accept, handle) {
 }
 
 function download(blob, name) {
-  const ext = isMedia ? name.split('.').pop() : extension;
-  const main = name.endsWith('.' + ext);
-  if (main) {
-    const stem = session.name.replace(/\.(docx?|xlsx?|pptx?|txt|md|csv|tsv|html|png|jpe?g|webp|psd|mp4)$/i, '')
-      .replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim() || '未命名';
-    const suffix = tool === 'cut' ? ' - 片段' : session.imported ? ' - 副本' : '';
-    name = stem + suffix + '.' + ext;
+  // The standalone tools normally download from their own export callbacks.
+  // Capture the main output before it reaches the browser's download manager.
+  if (session.capturing) {
+    session.output = {blob,ext:name.split('.').pop().toLowerCase()};
+    return;
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-  if (main) {
-    dirty = false;
-    send('saved', {name});
-  }
 }
 
 function saveText(text, name, type = 'text/plain') {
   download(new Blob([text], {type:type + ';charset=utf-8'}), name);
 }
 
-async function saveEditor() {
-  if (!session.ready || session.loading) return;
-  // Commit the active cell or formula bar even if Ctrl/Cmd+S bypassed blur.
-  if (tool === 'grid') document.activeElement.blur();
+async function readTextFormat(file) {
+  if (file.size > 2**21) throw Error('请使用 2 MiB 以内的 UTF-8 文件');
+  let text;
   try {
-    if (isMedia) return await mediaEditor.save();
-    if (tool === 'slides' && deck.children.length > 200) throw Error('一次最多导出 200 页');
-    $(extension).onclick();
-  } catch (error) {
-    send('error', {message:error.message || '导出失败，请重试。'});
+    text = new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
+  } catch {
+    throw Error('文件编码不是 UTF-8，请先转换为 UTF-8 再编辑，以免保存时出现乱码。');
   }
+  return {bom:text.startsWith('\ufeff') ? '\ufeff' : '', eol:text.match(/\r\n?|\n/)?.[0] || '\n',
+    trailing:/[\r\n]$/.test(text)};
+}
+
+function plainOutput(ext) {
+  const {bom,eol,trailing} = session.textFormat;
+  let text, type, warning;
+  if (tool === 'grid') {
+    const sep = ext === 'tsv' ? '\t' : ',';
+    const quote = v => {
+      const s = String(v ?? '').replace(/\r\n?|\n/g,eol);
+      return s.includes(sep) || /["\n\r]/.test(s) ? '"' + s.replaceAll('"','""') + '"' : s;
+    };
+    text = Array.from(rows,row => Array.from(row || [],quote).join(sep)).join(eol) + (trailing ? eol : '');
+    type = ext === 'tsv' ? 'text/tab-separated-values' : 'text/csv';
+  } else {
+    text = paper.innerText.replace(/\r\n?|\n/g,eol);
+    type = 'text/plain';
+    if (paper.querySelector('b,i,u,strong,em,h1,h2,li,span[style]')) warning = '纯文本只能保存文字，无法保留排版。';
+  }
+  return {blob:new Blob([bom,text],{type:type+';charset=utf-8'}),ext,warning};
+}
+
+async function generateOutput(format) {
+  if (session.textFormat && format) return plainOutput(format);
+  if (tool === 'slides' && deck.children.length > 200) throw Error('一次最多导出 200 页');
+  let result;
+  session.capturing = true;
+  try {
+    if (isMedia) await mediaEditor.save();
+    else $(extension).onclick();
+    result = session.output;
+  } finally {
+    session.capturing = false;
+    session.output = null;
+  }
+  if (!result || (format && result.ext !== format)) throw Error('文件格式已改变，请重新保存。');
+  if (session.buildOriginal) {
+    const patched = await session.buildOriginal(result.blob);
+    if (patched) result.blob = patched;
+    else result.warning = '当前修改需要重新生成文件，图片、样式、表格或复杂公式等内容可能丢失。';
+  }
+  if (tool === 'pixel') result.warning = '图片会重新编码，动画、图层和相机信息等可能丢失。';
+  return result;
+}
+
+async function saveEditor({token,format,direct,copyOnly}) {
+  if (!session.ready || session.loading || session.pending || tool === 'play') {
+    if (token) send('prepared',{token,error:'编辑器正忙，请稍后重试。'});
+    return;
+  }
+  try {
+    const snapshot = session.step.snapshot();
+    session.pending = {token,snapshot};
+    if (direct && !session.step.changed(session.diskVersion)) {
+      send('prepared',{token,unchanged:true});
+      return;
+    }
+    const {blob,ext,warning} = await generateOutput(format);
+    if (token) {
+      send('prepared',{token,blob,warning});
+      return;
+    }
+    const stem = session.name.replace(/\.(docx?|xlsx?|pptx?|txt|md|csv|tsv|html|png|jpe?g|webp|psd|mp4)$/i, '')
+      .replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim() || '未命名';
+    const suffix = tool === 'cut' ? ' - 片段' : session.imported ? ' - 副本' : '';
+    const name = stem + suffix + '.' + ext;
+    download(blob,name);
+    // Downloading a copy never commits edits to a writable original.
+    if (!copyOnly) session.step.saved(snapshot);
+    session.pending = null;
+    send('saved',{name,value:dirty});
+  } catch (error) {
+    const message = error.message || '导出失败，请重试。';
+    if (token) send('prepared',{token,error:message});
+    else send('error',{message});
+    if (session.pending?.token === token) session.pending = null;
+  }
+}
+
+function finishWrite({token,ok,name}) {
+  if (!token || session.pending?.token !== token) return;
+  const {snapshot} = session.pending;
+  session.pending = null;
+  if (!ok) return;
+  session.name = name;
+  session.imported = true;
+  session.diskVersion = snapshot;
+  session.step.saved(snapshot);
+  send('written',{token,value:dirty});
 }
 
 async function openEditor({mode, file, files, name}) {
   session.loading = true;
   try {
     if (mode === 'file') {
+      // A disk-backed File can become unreadable after the first overwrite.
+      // Keep an immutable source package for later edits and undo.
+      if (/\.(docx|xlsx|pptx)$/i.test(file.name)) {
+        if (file.size > 64*2**20) throw Error('请使用 64 MiB 以内的 Office 文件。');
+        file = new File([await file.arrayBuffer()],file.name,{type:file.type,lastModified:file.lastModified});
+      } else if (/\.(txt|md|csv|tsv)$/i.test(file.name)) {
+        session.textFormat = await readTextFormat(file);
+      }
       if (isMedia) {
         await mediaEditor.open(file, files);
       } else if (tool === 'grid' && /\.xls$/i.test(file.name)) {
@@ -121,6 +210,7 @@ async function openEditor({mode, file, files, name}) {
       } else {
         session.file = file;
         await $('open').onclick();
+        if (/\.(docx|xlsx)$/i.test(file.name)) session.buildOriginal = prepareOriginal(file);
       }
     } else if (mode === 'blank' || mode === 'example') {
       const example = mode === 'example';
@@ -140,10 +230,25 @@ async function openEditor({mode, file, files, name}) {
         render();
       }
     } else throw Error('无法识别打开方式。');
+    if (tool === 'write' && !/\.doc$/i.test(file?.name || '')) {
+      document.querySelector('main > .noPrint').textContent = session.textFormat
+        ? '保存为原格式的 UTF-8 纯文本。要保留标题、粗体等样式，请导出 DOCX 副本。'
+        : '可编辑正文、标题、粗体和斜体。预览中表格显示为段落，图片、页眉和批注可能不显示。';
+    }
+    if (tool === 'grid' && !/\.xls$/i.test(file?.name || '')) {
+      document.querySelector('main > p').textContent =
+        '支持常用公式和区域计算，最多 2000 行 × 26 列。样式、图表和合并单元格无法完整预览，日期可能显示为序号。导出 CSV 只包含当前工作表，保留公式。';
+    }
     session.imported = mode === 'file';
     session.name = name || file?.name || '未命名';
+    if (tool !== 'play') {
+      session.step = installHistory();
+      session.diskVersion = session.step.snapshot();
+    }
+    const imageFormat = () => $('format').value.toLowerCase();
+    if (tool === 'pixel') $('format').addEventListener('change', () => send('imageFormat',{imageFormat:imageFormat()}));
     session.ready = true;
-    send('opened');
+    send('opened',{imageFormat:tool === 'pixel' ? imageFormat() : undefined});
     if (tool === 'play') mediaEditor.current();
     if (mode === 'blank' && session.active) {
       const field = $('paper') || $('outline') || document.querySelector('.cell');
@@ -162,32 +267,27 @@ addEventListener('DOMContentLoaded', () => {
     $('html').textContent = '导出 HTML';
     $('txt').textContent = '导出 TXT';
   }
-  if (tool === 'grid') {
-    // Typing in a cell is an unsaved change even before the change event.
-    document.addEventListener('input', e => {
-      if (e.target.matches('.cell,#fx')) dirty = true;
+  // Secondary exports (HTML, CSV, outline) do not save the working document.
+  const secondary = tool === 'write' ? 'html' : ['slides','grid'].includes(tool) ? 'save' : null;
+  if (secondary) {
+    const button = $(secondary);
+    if (tool === 'slides') {
+      $('outline').placeholder = '第一行输入标题，下一行开始写正文。';
+      button.textContent = '导出提纲';
+    } else if (tool === 'grid') button.textContent = '导出 CSV';
+    button.addEventListener('click',() => {
+      if (session.step) dirty = session.step.changed();
     });
-    $('new').onclick = () => {
-      if (!confirm('确定清空所有工作表？此操作无法撤销。')) return;
-      // The explicit confirmation above already covers the old workbook.
-      session.modified = false;
-      load([]);
-      dirty = true;
-    };
-  }
-  if (tool === 'slides') {
-    $('outline').placeholder = '第一行输入标题，下一行开始写正文。';
-    $('theme').addEventListener('change', () => { dirty = true; });
   }
 
   addEventListener('keydown', e => {
     if (!(e.metaKey || e.ctrlKey) || e.altKey || e.isComposing) return;
     const key = e.key.toLowerCase();
-    if (key !== 'o' && key !== 's') return;
+    if (key !== 'o' && (!session.step || !['s','z','y'].includes(key))) return;
     e.preventDefault();
-    if (e.repeat) return;
-    if (key === 'o') send('chooseFiles');
-    else saveEditor();
+    if (key === 'z' || key === 'y') session.step(key === 'y' || e.shiftKey);
+    else if (!e.repeat && key === 'o') send('chooseFiles');
+    else if (!e.repeat) send('requestSave',{saveAs:e.shiftKey});
   });
   addEventListener('dragover', e => {
     if (!e.dataTransfer.types.includes('Files')) return;
@@ -206,7 +306,9 @@ addEventListener('DOMContentLoaded', () => {
     if ((type === 'visibility' || type === 'open') && typeof e.data.active === 'boolean') setActive(e.data.active);
     if (type === 'open' && !session.loading && !session.ready) openEditor(e.data);
     if (type === 'rename' && typeof name === 'string') session.name = name;
-    if (type === 'save') saveEditor();
+    if (type === 'save' || type === 'prepareWrite') saveEditor(e.data);
+    if (type === 'writeResult') finishWrite(e.data);
+    if (type === 'history') session.step?.(e.data.redo);
   });
   send('ready');
 });

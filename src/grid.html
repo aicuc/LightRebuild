@@ -17,7 +17,7 @@ td input.fx{color:var(--accent);font-weight:bold}
 <!-- script -->
 const MAX=2000, SIZE=24, letter=i=>String.fromCharCode(65+i);
 let rows=[['项目','数量','单价','小计'],['笔记本','3','12','=B2*C2'],['钢笔','2','25','=B3*C3'],['合计','','','=SUM(D2:D3)']];
-let count=SIZE,cols=8,page=0,x=0,y=0,historyLog=[];
+let count=SIZE,cols=8,page=0,x=0,y=0,historyLog=[],gridHistory;
 const raw=(r,c)=>rows[r]?.[c]??'';
 function parse(text,sep){
   const result=[];let row=[],field='',quoted=false;
@@ -90,14 +90,18 @@ function evaluator(){
   }
   return value;
 }
+function gridRange(r=0,n=0){
+  return {r,data:rows.slice(r,r+n).map(row=>row?.slice()),len:rows.length,count,cols,page};
+}
 function commit(r,c,block){
   const w=Math.max(...block.map(row=>row.length));
   if(r+block.length>MAX||c+w>26){say('区域越界，未更改');return}
-  const before=rows.slice(r,r+block.length).map(row=>row?.slice());
-  historyLog.push({r,before,len:rows.length,count,cols,page});
-  if(historyLog.length>20)historyLog.shift();
+  if(block.length===1&&w===1&&raw(r,c)===block[0][0])return;
+  const before=gridRange(r,block.length);
   block.forEach((row,i)=>row.forEach((v,j)=>{(rows[r+i]??=[])[c+j]=v}));
   cols=Math.max(cols,c+w);count=Math.max(count,r+block.length);dirty=true;
+  if(gridHistory)gridHistory.change(before,gridRange(r,block.length));
+  else{historyLog.push(before);if(historyLog.length>20)historyLog.shift()}
 }
 function selectCell(r,c){y=r;x=c;$('ref').textContent=letter(c)+(r+1);$('fx').value=raw(r,c)}
 function refresh(){
@@ -108,7 +112,8 @@ function refresh(){
     el.classList.toggle('fx',raw(r,c).startsWith('='));
     el.title=raw(r,c);
   }
-  $('undo').disabled=!historyLog.length;
+  if(gridHistory)gridHistory.refresh();
+  else $('undo').disabled=!historyLog.length;
 }
 function draw(){
   const start=page*SIZE,end=Math.min(count,start+SIZE),table=$('table');
@@ -146,7 +151,7 @@ $('col').onclick=()=>{cols++;draw();$('viewport').scrollLeft=99999};
 $('undo').onclick=()=>{
   const h=historyLog.pop();if(!h)return;
   rows.length=h.len;
-  for(let i=0;i<h.before.length;i++)rows[h.r+i]=h.before[i];
+  for(let i=0;i<h.data.length;i++)rows[h.r+i]=h.data[i];
   count=h.count;cols=h.cols;page=h.page;dirty=true;draw();
 };
 function load(data){newBook([{name:'Sheet1',rows:data}])}

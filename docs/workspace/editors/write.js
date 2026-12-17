@@ -130,10 +130,15 @@ async function unpack(file){
     const bytes=await extract(name,true);
     return bytes.buffer===buf?bytes.slice():bytes;
   };
+  read.has=name=>entries.has(name);
   read.repack=changes=>{
     if(!changes.size)return file;
-    for(const [name,xml] of changes)ensure(entries.has(name)&&typeof xml==='string'&&/^ppt\/slides\/[^/]+\.xml$/i.test(name));
-    return zip(changes,'application/vnd.openxmlformats-officedocument.presentationml.presentation',entries);
+    const [family,allowed]=entries.has('word/document.xml')?
+      ['wordprocessingml.document',/^word\/document\.xml$/]:
+      entries.has('xl/workbook.xml')?['spreadsheetml.sheet',/^xl\/(workbook|worksheets\/[^/]+)\.xml$/]:
+      ['presentationml.presentation',/^ppt\/slides\/[^/]+\.xml$/i];
+    for(const [name,xml] of changes)ensure(entries.has(name)&&typeof xml==='string'&&allowed.test(name));
+    return zip(changes,'application/vnd.openxmlformats-officedocument.'+family,entries);
   };
   return read;
 }

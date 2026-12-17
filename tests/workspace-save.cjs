@@ -1,0 +1,173 @@
+// Run on localhost in a temporary Chrome profile. Real writable streams live
+// in that profile's private filesystem. No files on the desktop are opened.
+const {chromium} = require('playwright-core');
+const assert = require('node:assert/strict');
+const base = process.env.BASE || 'http://127.0.0.1:4286/';
+
+(async () => {
+  const browser = await chromium.launch({channel:'chrome',args:['--disable-gpu'],timeout:150000});
+  const page = await browser.newPage(), errors = [], downloads = [], prompts = [];
+  page.setDefaultTimeout(12000);
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('download', d => downloads.push(d.suggestedFilename()));
+  page.on('dialog', d => { prompts.push(d.message()); return d.dismiss(); });
+  const editor = page.frameLocator('#editor');
+  const paper = editor.locator('#paper');
+  const state = text => page.locator('#state').filter({hasText:text}).waitFor();
+  const toast = text => page.locator('#toast').filter({hasText:text}).waitFor();
+  const current = name => page.waitForFunction(n => document.querySelector('#name:enabled')?.value === n,name);
+  const read = name => page.evaluate(async n => (await (await disk(n)).getFile()).text(),name);
+  const launch = async (name,content) => {
+    await page.evaluate(async ([n,c]) => window.launch({files:[await write(n,c)]}),[name,content]);
+    await current(name);
+  };
+
+  try {
+    await page.addInitScript(() => {
+      if (window !== top) return;
+      Object.defineProperty(window,'launchQueue',{value:{setConsumer(cb){ window.launch = cb; }}});
+      window.disk = async name => (await navigator.storage.getDirectory()).getFileHandle(name,{create:true});
+      window.write = async (name,content) => {
+        const file = await disk(name), stream = await file.createWritable();
+        await stream.write(content);
+        await stream.close();
+        return file;
+      };
+      window.pickers = [];
+      window.showSaveFilePicker = async opts => {
+        pickers.push(opts.suggestedName);
+        if (window.cancelSave) throw new DOMException('取消','AbortError');
+        return disk(window.saveName || opts.suggestedName);
+      };
+      // Keep normal Chrome FileSystemFileHandles and intercept only the
+      // permission response or the specific point in a write being tested.
+      const prototype = FileSystemFileHandle.prototype, create = prototype.createWritable;
+      prototype.requestPermission = async ({mode}) => mode === 'readwrite' && window.deny ? 'denied' : 'granted';
+      prototype.createWritable = async function(options) {
+        const stream = await create.call(this,options);
+        if (window.delay || window.fail) {
+          const write = stream.write.bind(stream);
+          stream.write = async blob => {
+            await write(blob);
+            if (window.fail) throw Error('模拟写入失败');
+            await new Promise(resolve => window.release = resolve);
+          };
+        }
+        return stream;
+      };
+    });
+    await page.goto(new URL('workspace/index.html',base).href);
+    await launch('notes.txt','旧文字');
+    assert.equal(await page.innerText('#saveFile span'),'保存');
+    await paper.fill('第一版');
+    await paper.press('Control+s');
+    await state('已保存');
+    assert.equal(await read('notes.txt'),'第一版');
+    await paper.fill('第二版');
+    await Promise.all([page.waitForEvent('download'),page.click('#export')]);
+    await state('未保存');
+    assert.equal(await read('notes.txt'),'第一版');
+    await page.evaluate(() => window.deny = true);
+    await paper.press('Meta+s');
+    await toast('没有写入权限');
+    await state('未保存');
+    assert.equal(await read('notes.txt'),'第一版');
+    await page.evaluate(() => { window.deny = false; window.fail = true; });
+    await page.click('#saveFile');
+    await toast('模拟写入失败');
+    await state('未保存');
+    assert.equal(await read('notes.txt'),'第一版');
+
+    await page.evaluate(() => { window.fail = false; window.delay = true; });
+    await paper.press('Control+s');
+    await page.waitForFunction(() => !!window.release);
+    await paper.fill('第三版');
+    await page.evaluate(() => { window.delay = false; window.release(); });
+    await toast('仍有新修改');
+    await state('未保存');
+    assert.equal(await read('notes.txt'),'第二版');
+    await paper.press('Meta+s');
+    await state('已保存');
+    assert.equal(await read('notes.txt'),'第三版');
+    await page.evaluate(() => write('notes.txt','外部编辑后的内容'));
+    await paper.fill('保留我的编辑');
+    await paper.press('Control+s');
+    await toast('其他程序修改');
+    await state('未保存');
+    assert.equal(await read('notes.txt'),'外部编辑后的内容');
+
+    await page.evaluate(() => window.cancelSave = true);
+    await paper.press('Control+Shift+s');
+    await page.waitForFunction(() => pickers.length === 1);
+    await state('未保存');
+    await page.evaluate(() => window.cancelSave = false);
+    await paper.press('Meta+Shift+s');
+    await current('notes - 副本.txt');
+    assert.equal(await read('notes - 副本.txt'),'保留我的编辑');
+    await paper.fill('修改新文件');
+    await page.click('#saveFile');
+    await state('已保存');
+    assert.equal(await read('notes - 副本.txt'),'修改新文件');
+    assert.equal(await read('notes.txt'),'外部编辑后的内容');
+
+    for (const [name,sep] of [['数量.csv',','],['采购.tsv','\t']]) {
+      await launch(name,'\uFEFFA'+sep+'B'+sep+'C\r\n1'+sep+'7'+sep+'=B2*2\r\n');
+      const cell = editor.locator('[aria-label="A2"]');
+      await cell.fill('a'+sep+'"b');
+      await cell.press('Control+s');
+      await state('已保存');
+      const expected = 'A'+sep+'B'+sep+'C\r\n"a'+sep+'""b"'+sep+'7'+sep+'=B2*2\r\n';
+      assert.equal(await read(name),expected);
+      assert.equal(await page.evaluate(async n => (await (await disk(n)).getFile()).size,name),Buffer.byteLength(expected)+3);
+    }
+
+    await page.click('#tabOpen');
+    await page.click('[data-new=write]');
+    await current('未命名文档.docx');
+    await paper.fill('新建内容');
+    await paper.press('Control+s');
+    await state('已保存');
+    assert.equal(await page.innerText('#saveFile span'),'保存');
+    await paper.fill('再次保存');
+    await state('未保存');
+    await paper.press('Meta+s');
+    await state('已保存');
+    assert.equal((await read('未命名文档.docx')).slice(0,2),'PK');
+    assert.deepEqual(await page.evaluate(() => pickers),['notes - 副本.txt','notes - 副本.txt','未命名文档.docx']);
+    await page.click('.file-tab.active .tab-close');
+    await page.evaluate(async () => window.launch({files:[await disk('未命名文档.docx')]}));
+    await current('未命名文档.docx');
+    assert.equal((await paper.innerText()).trim(),'再次保存');
+    // Save a new deck, reopen it in layout mode and edit the same run twice.
+    await page.click('#tabOpen');
+    await page.click('[data-new=slides]');
+    const deck = '未命名演示.pptx';
+    await current(deck);
+    const outline = editor.locator('#outline');
+    await outline.fill('原始标题\n第一段');
+    await outline.press('Control+s');
+    await state('已保存');
+    async function reopenDeck() {
+      await page.click('.file-tab.active .tab-close');
+      await page.evaluate(async name => window.launch({files:[await disk(name)]}),deck);
+      await current(deck);
+    }
+    await reopenDeck();
+    const title = editor.locator('.original-page.active .layout-run').first();
+    for (const text of ['修改标题','第二次修改']) {
+      await title.fill(text);
+      await state('未保存');
+      await title.press('Meta+s');
+      await state('已保存');
+    }
+    await reopenDeck();
+    assert.equal(await title.innerText(),'第二次修改');
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(downloads,['notes - 副本.docx']);
+    assert.deepEqual(prompts,[]);
+    console.log('PASS: write in place, permission denial, abort, concurrent edits, external conflict, save as, UTF-8 CSV/TSV, DOCX reopen');
+  } catch (error) {
+    console.error(errors,prompts,await page.locator('#state,#toast').allTextContents());
+    throw error;
+  } finally { await browser.close(); }
+})().catch(error => {console.error(error); process.exitCode = 1;});

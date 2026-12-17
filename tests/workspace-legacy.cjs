@@ -39,6 +39,12 @@ const fixture = action => execFileSync(process.env.PYTHON || 'python3',['tests/l
     assert.equal(await cell('C1').inputValue(),'-87.25');
     await editor.locator('#sheets').selectOption('采购');
     await cell('B2').fill('6');
+    // Switch before the old input blurs. Its edit still belongs to 采购.
+    await editor.locator('#sheets').selectOption('清单');
+    await editor.locator('#undo').click();
+    assert.equal(await cell('D4').inputValue(),'15');
+    await editor.locator('#redo').click();
+    assert.equal(await cell('D4').inputValue(),'17.5');
     await select('sample.ppt');
     const runs = editor.locator('.original-page.active .layout-run');
     assert.equal(await runs.first().innerText(),'旧版演示测试');

@@ -67,7 +67,7 @@ function showGrid(grid) {
 $('listView').onclick = () => showGrid(false);
 $('gridView').onclick = () => showGrid(true);
 
-// Keep up to eight read handles, never a copy of the file in persistent storage.
+// Keep up to eight file handles, never a copy of the file in persistent storage.
 // A file chosen through a plain input is available only for this tab's lifetime.
 let recent = [];
 const database = new Promise(resolve => {
@@ -149,7 +149,7 @@ function updateTab(tab) {
   button.classList.toggle('dirty',dirty);
   button.classList.toggle('active',session === tab);
   select.setAttribute('aria-pressed',session === tab);
-  select.title = label + (dirty ? ' · 有修改未导出' : '');
+  select.title = label + (dirty ? ' · 有修改未保存' : '');
   select.setAttribute('aria-label',select.title);
   close.title = '关闭「'+label+'」';
   close.setAttribute('aria-label',close.title);
@@ -207,23 +207,23 @@ $('tabs').addEventListener('wheel', e => {
 
 function updateToolbar() {
   if (!session) return;
-  const {id,mode,file,name,ready,dirty,saved} = session;
+  const {id,mode,file,name,ready} = session;
   const playable = id === 'play' && extension(file.name) === 'mp4';
   const button = $('switchTool');
   button.hidden = !(playable || id === 'cut');
-  button.disabled = !ready;
+  button.disabled = !ready || !!session.job;
   button.dataset.next = playable ? 'cut' : 'play';
   button.textContent = playable ? '剪辑视频' : '返回播放';
   $('export').hidden = id === 'play';
-  $('export').disabled = !ready || id === 'play';
+  $('export').disabled = !ready || id === 'play' || !!session.job;
+  showSaveAction(session);
   $('name').readOnly = id === 'play';
   $('name').title = id === 'play' ? name : '修改导出文件名';
   $('name').value = name;
-  $('name').disabled = !ready;
+  $('name').disabled = !ready || !!session.job;
   $('fileIcon').setAttribute('class','paper ' + id);
   $('fileIcon').innerHTML = '<use href="#' + id + '"/>';
-  $('state').textContent = !ready ? '正在打开…' : dirty ? '有修改未导出' : saved ? '已请求下载'
-    : id === 'play' ? '本机播放' : '本机编辑';
+  $('state').textContent = !ready ? '正在打开…' : saveStatus(session);
   const mediaLabel = {cut:'导出片段',pixel:'导出图片'}[id];
   const legacy = file && ['doc','xls','ppt'].includes(extension(file.name));
   const output = tools[id].types[0].toUpperCase();
@@ -280,7 +280,8 @@ function activate(tab) {
 }
 
 function closeTab(tab, failed = false) {
-  if (!failed && tab.dirty && !confirm('「'+tab.label+'」还有修改未导出，确定放弃并关闭吗？')) return;
+  if (tab.job) return notify('「'+tab.label+'」正在保存，请稍后再关闭。');
+  if (!failed && tab.dirty && !confirm('「'+tab.label+'」还有修改未保存，确定放弃并关闭吗？')) return;
   const index = documents.indexOf(tab);
   if (index < 0) return;
   clearTimeout(tab.timeout);
@@ -382,17 +383,19 @@ $('switchTool').onclick = () => {
   const {file,dirty,label} = session;
   const id = $('switchTool').dataset.next;
   if (id === 'cut' && file.size > 2**31) return notify('视频超过 2 GiB，无法使用轻剪。');
-  if (dirty && !confirm('「'+label+'」还有修改未导出，确定放弃并返回播放器吗？')) return;
+  if (dirty && !confirm('「'+label+'」还有修改未保存，确定放弃并返回播放器吗？')) return;
   session.name = session.initialName = file.name;
   loadFrame(session,id);
   labelTabs();
   activate(session);
 };
-$('export').onclick = () => send(session,{type:'save'});
+$('export').onclick = () => send(session,{type:'save',copyOnly:!!saveTarget(session).handle});
+$('saveFile').onclick = event => requestSave(session,event.shiftKey);
 $('name').oninput = () => {
   session.name = $('name').value.trim() || session.initialName;
   document.title = session.name + ' · 轻重构';
   labelTabs();
+  showSaveAction(session);
   send(session,{type:'rename',name:session.name});
 };
 $('name').onblur = () => {
@@ -413,6 +416,7 @@ addEventListener('message', event => {
     clearTimeout(tab.timeout);
     delete tab.view;
     tab.ready = true;
+    tab.imageFormat = event.data.imageFormat;
     if (tab.file) rememberCurrent(tab);
     if (tab === session) updateToolbar();
   } else if (type === 'current' && tab.id === 'play') {
@@ -424,11 +428,27 @@ addEventListener('message', event => {
     labelTabs();
     if (tab.ready) rememberCurrent(tab);
     if (tab === session) updateToolbar();
+  } else if (type === 'imageFormat' && tab.id === 'pixel') {
+    tab.imageFormat = event.data.imageFormat;
+    if (tab === session) showSaveAction(tab);
+  } else if (type === 'requestSave' && tab === session) {
+    requestSave(tab,event.data.saveAs);
+  } else if (type === 'prepared') {
+    writeResult(tab,event.data);
+  } else if (type === 'written' && tab.job?.token === event.data.token && tab.job?.writing) {
+    tab.job = null;
+    tab.dirty = !!value;
+    tab.written = !tab.dirty;
+    tab.saved = false;
+    labelTabs();
+    if (tab === session) updateToolbar();
+    notify('已保存「'+tab.name+'」'+(tab.dirty ? '，仍有新修改未保存。' : ''));
   } else if (type === 'dirty' || type === 'saved') {
-    tab.dirty = type === 'dirty' && !!value;
+    tab.dirty = !!value;
+    tab.written = false;
     tab.saved = type === 'saved';
     updateTab(tab);
-    if (tab === session) $('state').textContent = tab.saved ? '已请求下载' : tab.dirty ? '有修改未导出' : '本机编辑';
+    if (tab === session) $('state').textContent = saveStatus(tab);
     if (tab.saved) notify('正在下载「' + name + '」');
   } else if (type === 'error') {
     notify('「'+tab.name+'」'+(message || '无法处理该文件，请检查文件格式。'));
@@ -442,7 +462,7 @@ addEventListener('message', event => {
 });
 
 addEventListener('beforeunload', e => {
-  if (documents.some(tab => tab.dirty)) { e.preventDefault(); e.returnValue = ''; }
+  if (documents.some(tab => tab.dirty || tab.job)) { e.preventDefault(); e.returnValue = ''; }
 });
 
 // Only use an actual handle or a File object's identity to reuse a document.
@@ -558,7 +578,14 @@ addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing || $('guide').open) return;
   const key = e.key.toLowerCase();
   if (key === 'o') { e.preventDefault(); if (!e.repeat) $('open').click(); }
-  if (session?.frame && session.id !== 'play' && key === 's') { e.preventDefault(); if (!e.repeat) $('export').click(); }
+  if (!session?.frame || session.id === 'play') return;
+  if (key === 's') {
+    e.preventDefault();
+    if (!e.repeat) requestSave(session,e.shiftKey);
+  } else if ((key === 'z' || key === 'y') && e.target !== $('name')) {
+    e.preventDefault();
+    if (session.ready) send(session,{type:'history',redo:key === 'y' || e.shiftKey});
+  }
 });
 addEventListener('dragover', e => {
   if (!e.dataTransfer.types.includes('Files')) return;

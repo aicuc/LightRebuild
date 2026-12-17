@@ -11,7 +11,7 @@ def build_workspace(src, docs):
     source = src/'workspace'
     output = docs/'workspace'
     output.mkdir(parents=True, exist_ok=True)
-    files = ['index.html', 'style.css', 'app.js', 'manifest.webmanifest']
+    files = ['index.html', 'style.css', 'app.js', 'save.js', 'manifest.webmanifest']
     for pattern in ('*.svg', 'icon-*.png'):
         files.extend(path.name for path in sorted(source.glob(pattern)))
     for name in files:

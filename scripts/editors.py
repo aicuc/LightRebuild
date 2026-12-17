@@ -7,7 +7,7 @@ from shutil import copyfile
 def build_editors(src: Path, output: Path):
     dest = output / 'editors'
     dest.mkdir(parents=True, exist_ok=True)
-    files = ['editor.js', 'editor.css', 'layout.css', 'media.js']
+    files = ['editor.js', 'editor.css', 'layout.css', 'media.js', 'office-history.js', 'media-history.js', 'preserve.js']
     for name in files:
         copyfile(src / 'workspace' / name, dest / name)
 
@@ -38,6 +38,11 @@ def build_editors(src: Path, output: Path):
         body = body.split('</header>')[1].strip()
         layout = '<link rel="stylesheet" href="layout.css">\n' if tool == 'slides' else ''
         adapter = '<script src="media.js"></script>\n' if tool in media else ''
+        if tool != 'play':
+            history = 'media' if tool in media else 'office'
+            adapter += f'<script src="{history}-history.js"></script>\n'
+        if tool in ('write', 'grid'):
+            adapter += '<script src="preserve.js"></script>\n'
         (dest / f'{tool}.html').write_text(
             f'{head}<body data-tool="{tool}">\n{body}\n'
             '<link rel="stylesheet" href="editor.css">\n'

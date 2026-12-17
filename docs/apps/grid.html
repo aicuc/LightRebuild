@@ -80,7 +80,7 @@ const replaceOK=()=>!dirty||confirm('当前编辑尚未导出，确定替换吗�
 
 const MAX=2000, SIZE=24, letter=i=>String.fromCharCode(65+i);
 let rows=[['项目','数量','单价','小计'],['笔记本','3','12','=B2*C2'],['钢笔','2','25','=B3*C3'],['合计','','','=SUM(D2:D3)']];
-let count=SIZE,cols=8,page=0,x=0,y=0,historyLog=[];
+let count=SIZE,cols=8,page=0,x=0,y=0,historyLog=[],gridHistory;
 const raw=(r,c)=>rows[r]?.[c]??'';
 function parse(text,sep){
   const result=[];let row=[],field='',quoted=false;
@@ -153,14 +153,18 @@ function evaluator(){
   }
   return value;
 }
+function gridRange(r=0,n=0){
+  return {r,data:rows.slice(r,r+n).map(row=>row?.slice()),len:rows.length,count,cols,page};
+}
 function commit(r,c,block){
   const w=Math.max(...block.map(row=>row.length));
   if(r+block.length>MAX||c+w>26){say('区域越界，未更改');return}
-  const before=rows.slice(r,r+block.length).map(row=>row?.slice());
-  historyLog.push({r,before,len:rows.length,count,cols,page});
-  if(historyLog.length>20)historyLog.shift();
+  if(block.length===1&&w===1&&raw(r,c)===block[0][0])return;
+  const before=gridRange(r,block.length);
   block.forEach((row,i)=>row.forEach((v,j)=>{(rows[r+i]??=[])[c+j]=v}));
   cols=Math.max(cols,c+w);count=Math.max(count,r+block.length);dirty=true;
+  if(gridHistory)gridHistory.change(before,gridRange(r,block.length));
+  else{historyLog.push(before);if(historyLog.length>20)historyLog.shift()}
 }
 function selectCell(r,c){y=r;x=c;$('ref').textContent=letter(c)+(r+1);$('fx').value=raw(r,c)}
 function refresh(){
@@ -171,7 +175,8 @@ function refresh(){
     el.classList.toggle('fx',raw(r,c).startsWith('='));
     el.title=raw(r,c);
   }
-  $('undo').disabled=!historyLog.length;
+  if(gridHistory)gridHistory.refresh();
+  else $('undo').disabled=!historyLog.length;
 }
 function draw(){
   const start=page*SIZE,end=Math.min(count,start+SIZE),table=$('table');
@@ -209,7 +214,7 @@ $('col').onclick=()=>{cols++;draw();$('viewport').scrollLeft=99999};
 $('undo').onclick=()=>{
   const h=historyLog.pop();if(!h)return;
   rows.length=h.len;
-  for(let i=0;i<h.before.length;i++)rows[h.r+i]=h.before[i];
+  for(let i=0;i<h.data.length;i++)rows[h.r+i]=h.data[i];
   count=h.count;cols=h.cols;page=h.page;dirty=true;draw();
 };
 function load(data){newBook([{name:'Sheet1',rows:data}])}
@@ -323,10 +328,15 @@ async function unpack(file){
     const bytes=await extract(name,true);
     return bytes.buffer===buf?bytes.slice():bytes;
   };
+  read.has=name=>entries.has(name);
   read.repack=changes=>{
     if(!changes.size)return file;
-    for(const [name,xml] of changes)ensure(entries.has(name)&&typeof xml==='string'&&/^ppt\/slides\/[^/]+\.xml$/i.test(name));
-    return zip(changes,'application/vnd.openxmlformats-officedocument.presentationml.presentation',entries);
+    const [family,allowed]=entries.has('word/document.xml')?
+      ['wordprocessingml.document',/^word\/document\.xml$/]:
+      entries.has('xl/workbook.xml')?['spreadsheetml.sheet',/^xl\/(workbook|worksheets\/[^/]+)\.xml$/]:
+      ['presentationml.presentation',/^ppt\/slides\/[^/]+\.xml$/i];
+    for(const [name,xml] of changes)ensure(entries.has(name)&&typeof xml==='string'&&allowed.test(name));
+    return zip(changes,'application/vnd.openxmlformats-officedocument.'+family,entries);
   };
   return read;
 }
@@ -399,14 +409,24 @@ function switchSheet(i){
   const sheet=workbook[i];rows=sheet.rows;count=sheet.count;cols=sheet.cols;
   page=sheet.page;historyLog=sheet.historyLog;sheetList.selectedIndex=i;draw();
 }
+function useWorkbook(book,selected){
+  workbook=book;
+  sheetList.replaceChildren(...workbook.map(x=>new Option(x.name,x.name)));
+  sheetList.hidden=workbook.length===1;switchSheet(selected);
+}
 function newBook(sheets){
   if(!replaceOK())return false;
-  workbook=sheets.map(({name,rows})=>({name,rows,count:Math.max(SIZE,rows.length),
-    cols:Math.max(8,...Array.from(rows,r=>r?.length||0)),page:0,historyLog:[]}));
-  sheetList.replaceChildren(...workbook.map(x=>new Option(x.name,x.name)));
-  sheetList.hidden=workbook.length===1;dirty=false;switchSheet(0);say('');return true;
+  useWorkbook(sheets.map(({name,rows})=>({name,rows,count:Math.max(SIZE,rows.length),
+    cols:Math.max(8,...Array.from(rows,r=>r?.length||0)),page:0,historyLog:[]})),0);
+  dirty=false;say('');return true;
 }
-sheetList.onchange=()=>{const i=sheetList.selectedIndex;keepSheet();switchSheet(i)};
+sheetList.onchange=()=>{
+  const i=sheetList.selectedIndex;
+  // A change can arrive before the focused cell blurs. Commit it to the
+  // current sheet before draw() removes its input and changes the active rows.
+  if(document.activeElement?.matches('.cell,#fx'))document.activeElement.blur();
+  keepSheet();switchSheet(i);
+};
 newBook([{name:'Sheet1',rows}]);
 async function importXlsx(file){
   const read=await unpack(file),book=await read('xl/workbook.xml'),links=await targets(read,'xl','workbook.xml');

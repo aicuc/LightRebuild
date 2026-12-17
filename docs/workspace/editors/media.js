@@ -7,7 +7,6 @@ const mediaEditor = (() => {
   const isSubtitle = file => /\.(srt|vtt)$/i.test(file.name);
   const isVideo = file => /\.(mp4|m4v|webm|mov|mkv|ogv)$/i.test(file.name);
   const stem = file => file.name.replace(/\.[^.]+$/, '').toLowerCase();
-  const changed = () => { dirty = true; };
 
   function current() {
     if (!session.ready || !files[index]) return;
@@ -139,16 +138,12 @@ const mediaEditor = (() => {
     controls.remove();
     $('format').value = format;
     $('width').required = true;
-    for (const id of ['crop','rotate']) $(id).addEventListener('click', changed);
-    for (const id of ['light','width','format']) $(id).addEventListener('input', changed);
-    $('reset').addEventListener('click', () => { $('format').value = format; dirty = false; });
     function formatNote() {
       const note = document.querySelector('main > p');
       note.hidden = ext !== 'psd' && $('format').value !== 'PSD';
       note.textContent = 'PSD 仅支持合成图，图层、蒙版和透明度不会保留，导出 PSD 为白底平面图。';
     }
     $('format').addEventListener('change', formatNote);
-    $('reset').addEventListener('click', formatNote);
     formatNote();
   }
 
@@ -171,17 +166,12 @@ const mediaEditor = (() => {
         if (!session.active || $('video').paused) pause();
       };
     }
-    for (const id of ['start','end','mute']) $(id).addEventListener('input', changed);
-    for (const id of ['markIn','markOut']) $(id).addEventListener('click', changed);
   }
 
   async function save() {
-    if (tool === 'pixel') {
-      if (!$('box').hidden) throw Error('请先应用裁剪，或轻点画面取消选区。');
-      if (!$('width').reportValidity()) return;
-      $('save').onclick();
-    }
-    if (tool === 'cut' && !$('export').disabled) {
+    if (tool === 'pixel') return saveImage();
+    if (tool === 'cut') {
+      if ($('export').disabled) throw Error('请等当前片段导出完成。');
       say('正在导出选段…');
       await $('export').onclick();
       const status = $('status').textContent;

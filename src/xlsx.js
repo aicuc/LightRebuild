@@ -8,14 +8,24 @@ function switchSheet(i){
   const sheet=workbook[i];rows=sheet.rows;count=sheet.count;cols=sheet.cols;
   page=sheet.page;historyLog=sheet.historyLog;sheetList.selectedIndex=i;draw();
 }
+function useWorkbook(book,selected){
+  workbook=book;
+  sheetList.replaceChildren(...workbook.map(x=>new Option(x.name,x.name)));
+  sheetList.hidden=workbook.length===1;switchSheet(selected);
+}
 function newBook(sheets){
   if(!replaceOK())return false;
-  workbook=sheets.map(({name,rows})=>({name,rows,count:Math.max(SIZE,rows.length),
-    cols:Math.max(8,...Array.from(rows,r=>r?.length||0)),page:0,historyLog:[]}));
-  sheetList.replaceChildren(...workbook.map(x=>new Option(x.name,x.name)));
-  sheetList.hidden=workbook.length===1;dirty=false;switchSheet(0);say('');return true;
+  useWorkbook(sheets.map(({name,rows})=>({name,rows,count:Math.max(SIZE,rows.length),
+    cols:Math.max(8,...Array.from(rows,r=>r?.length||0)),page:0,historyLog:[]})),0);
+  dirty=false;say('');return true;
 }
-sheetList.onchange=()=>{const i=sheetList.selectedIndex;keepSheet();switchSheet(i)};
+sheetList.onchange=()=>{
+  const i=sheetList.selectedIndex;
+  // A change can arrive before the focused cell blurs. Commit it to the
+  // current sheet before draw() removes its input and changes the active rows.
+  if(document.activeElement?.matches('.cell,#fx'))document.activeElement.blur();
+  keepSheet();switchSheet(i);
+};
 newBook([{name:'Sheet1',rows}]);
 async function importXlsx(file){
   const read=await unpack(file),book=await read('xl/workbook.xml'),links=await targets(read,'xl','workbook.xml');

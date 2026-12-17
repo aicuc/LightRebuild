@@ -66,6 +66,8 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'light-workspace-'));
     // Simulate a launch from Finder. No system defaults or user files are touched.
     await page.addInitScript(() => {
       if (window !== top) return;
+      // Without a native save dialog, the shortcut must still deliver a copy.
+      Object.defineProperty(window,'showSaveFilePicker',{value:undefined});
       Object.defineProperty(window, 'launchQueue', {value: {
         setConsumer(consume) {
           const file = new File(['来自桌面'], '桌面文档.TXT', {type: 'text/plain'});
@@ -81,7 +83,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'light-workspace-'));
     await start('write');
     assert.equal(await paper.textContent(), '');
     await paper.fill('保留尚未导出的内容');
-    await page.locator('#state').filter({hasText:'未导出'}).waitFor();
+    await page.locator('#state').filter({hasText:'未保存'}).waitFor();
     // Going home suspends the editor. Only closing the tab discards changes.
     await page.click('#back');
     await page.waitForSelector('#open');

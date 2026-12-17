@@ -67,19 +67,22 @@ function transform(rotate){
   ctx.drawImage(temp,0,0);ctx.resetTransform();temp.width=0;sync();
 }
 $('crop').onclick=()=>transform(false);$('rotate').onclick=()=>transform(true);
-$('save').onclick=()=>{
-  if(!box.hidden)return say('请先应用裁剪，或轻点画面取消选区');
-  if(!$('width').value||!$('width').reportValidity())return;
+async function saveImage(){
+  if(!box.hidden)throw Error('请先应用裁剪，或轻点画面取消选区');
+  if(!$('width').value||!$('width').reportValidity())throw Error('请填写有效的输出宽度');
   const result=document.createElement('canvas'),g=result.getContext('2d');
   const ext=$('format').value.toLowerCase();
-  result.width=+$('width').value;result.height=Math.max(1,Math.round(canvas.height*result.width/canvas.width));
-  if(ext==='jpeg'||ext==='psd'){g.fillStyle='white';g.fillRect(0,0,result.width,result.height)}
-  if(!('filter' in g)&&$('light').value!=='100')return say('当前浏览器无法导出亮度调整，请在桌面 Chrome 打开');
-  g.filter=canvas.style.filter;g.imageSmoothingQuality='high';g.drawImage(canvas,0,0,result.width,result.height);
-  if(ext==='psd'){savePsd(g,result.width,result.height);result.width=0;return}
-  result.toBlob(blob=>{
-    if(!blob)return say('导出失败，请减小尺寸');
-    download(blob,'轻图.'+blob.type.split('/')[1]);say('已生成 '+result.width+' × '+result.height+' · '+blob.type);
-    result.width=0;
-  },'image/'+ext,.9);
-};
+  try{
+    result.width=+$('width').value;result.height=Math.max(1,Math.round(canvas.height*result.width/canvas.width));
+    if(ext==='jpeg'||ext==='psd'){g.fillStyle='white';g.fillRect(0,0,result.width,result.height)}
+    if(!('filter' in g)&&$('light').value!=='100')throw Error('当前浏览器无法导出亮度调整，请在桌面 Chrome 打开');
+    g.filter=canvas.style.filter;g.imageSmoothingQuality='high';g.drawImage(canvas,0,0,result.width,result.height);
+    if(ext==='psd')return savePsd(g,result.width,result.height);
+    const mime='image/'+ext;
+    const blob=await new Promise(resolve=>result.toBlob(resolve,mime,.9));
+    if(!blob)throw Error('导出失败，请减小尺寸');
+    if(blob.type!==mime)throw Error('当前浏览器无法导出该格式，请选择其他格式');
+    download(blob,'轻图.'+ext);say('已生成 '+result.width+' × '+result.height+' · '+blob.type);
+  }finally{result.width=0}
+}
+$('save').onclick=()=>saveImage().catch(error=>say(error.message));

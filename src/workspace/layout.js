@@ -1,5 +1,6 @@
 document.querySelector('main > .format').textContent =
   '用提纲创建演示。每页首行是标题，单独一行 --- 分页。';
+let recordRunEdit;
 
 // In the workspace, existing presentations are edited in place on a scaled
 // slide canvas. The small outline creator remains available for new decks.
@@ -138,12 +139,22 @@ async function openPresentation(file) {
         span.spellcheck = false;
         span.setAttribute('role','textbox');
         span.setAttribute('aria-label', '第 '+(page.number+1)+' 页文本 '+(++page.runs));
-        span.oninput = () => {
-          t.textContent = span.innerText.replace(/\r/g,'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'');
+        function setText(value) {
+          t.textContent = value;
           changed.add(page);
           dirty = true;
           fit([box]);
           updateThumb(page);
+        }
+        span.oninput = event => {
+          const value = span.innerText.replace(/\r/g,'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'');
+          if (value === t.textContent) return;
+          recordRunEdit?.(event,t.textContent,value,restored => {
+            go(page.number);
+            span.innerText = restored;
+            setText(restored);
+          });
+          setText(value);
         };
       }
       para.style.fontSize = (largest || num(defaults,'sz',1200)*scale/75)+'px';
