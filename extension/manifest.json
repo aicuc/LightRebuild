@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "轻重构 · 工作台",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "从工具栏打开文档、表格、演示和图片，播放或剪辑视频。所有文件均在本机处理。",
   "icons": {
     "16": "icon-16.png",

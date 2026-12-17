@@ -28,6 +28,7 @@ def build_editors(src: Path, output: Path):
             modules = ['compound.js', legacy[tool]]
             if tool == 'slides':
                 modules.insert(1, 'layout.js')
+                modules.append('ppt-save.js')
             for module in modules:
                 app += '\n' + (src / 'workspace' / module).read_text()
         (dest / f'{tool}.js').write_text("'use strict';\n" + app.rstrip() + '\n')

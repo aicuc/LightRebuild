@@ -43,6 +43,17 @@ if sys.argv[1] == 'make':
         subprocess.run([os.environ.get('SOFFICE', 'soffice'), '-env:UserInstallation=' + (dest/'profile').as_uri(),
                         '--headless', '--convert-to', fmt, '--outdir', dest, dest/name], check=True, timeout=90)
         assert (dest/name[:-1]).read_bytes().startswith(bytes.fromhex('d0cf11e0a1b11ae1'))
+elif sys.argv[1] == 'check-ppt':
+    subprocess.run([os.environ.get('SOFFICE', 'soffice'), '-env:UserInstallation=' + (dest/'profile').as_uri(),
+                    '--headless', '--convert-to', 'pptx', '--outdir', dest, dest/'edited.ppt'], check=True, timeout=90)
+    slides = Presentation(dest/'edited.pptx')
+    assert len(slides.slides) == 3
+    assert slides.slides[2].shapes[1].text == '谢谢观看测试姓名'
+    assert slides.slides[0].shapes[0].text == '旧版演示测试'
+    for slide in slides.slides:
+        assert any(s.shape_type == 13 and s.image.size == (128, 128) for s in slide.shapes)
+        assert '仅备注不展示' in slide.notes_slide.notes_text_frame.text
+    print('PASS binary PPT save, independent text, image and notes checks')
 else:
     book = load_workbook(dest/'out.xlsx')
     assert book.sheetnames == ['采购', '清单']

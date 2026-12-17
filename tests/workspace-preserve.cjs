@@ -11,8 +11,9 @@ const fixture = action => execFileSync(process.env.PYTHON || 'python3',['tests/p
 (async () => {
   fixture('make');
   const browser = await chromium.launch({channel:'chrome',args:['--disable-gpu'],timeout:150000});
-  const page = await browser.newPage(), errors = [], warnings = [];
+  const page = await browser.newPage(), errors = [], warnings = [], downloads = [];
   page.on('pageerror', e => errors.push(e.message));
+  page.on('download', d => downloads.push(d.suggestedFilename()));
   page.on('dialog', d => { warnings.push(d.message()); return d.dismiss(); });
   const field = selector => page.frameLocator('#editor').locator(selector);
   const paper = field('#paper'), cell = ref => field('[aria-label="'+ref+'"]');
@@ -20,10 +21,15 @@ const fixture = action => execFileSync(process.env.PYTHON || 'python3',['tests/p
   try {
     await page.addInitScript(() => {
       if (window !== top) return;
+      window.pickers = 0;
+      window.showSaveFilePicker = async () => {
+        window.pickers++;
+        throw new DOMException('取消','AbortError');
+      };
       Object.defineProperty(window,'launchQueue',{value:{setConsumer(consume) {
         window.launch = ({name,data}) => {
           const disk = window.disk = {file:new File([data],name),writes:0};
-          consume({files:[{kind:'file',name,getFile:async () => disk.file,async createWritable() {
+          consume({files:[{kind:'file',name,getFile:async () => disk.file,queryPermission:async () => 'granted',async createWritable() {
             let pending;
             return {
               async write(blob) { pending = blob; },
@@ -65,20 +71,21 @@ const fixture = action => execFileSync(process.env.PYTHON || 'python3',['tests/p
       for (let i=0; i<(ext==='docx' ? 2 : 3); i++) await field('#undo').click();
       assert.deepEqual(await save(),original);
 
-      // Removing the image or writing into a merged secondary cell requires consent.
+      // Unsafe edits must leave the original untouched, with a non-modal hint.
       if (ext==='docx') await paper.fill('只剩文字');
       else await cell('B5').fill('覆盖合并区域');
-      const dialog = page.waitForEvent('dialog');
       await page.keyboard.press('Control+s');
-      await dialog;
+      await page.locator('#toast').filter({hasText:'另存为'}).waitFor();
       await page.waitForSelector('#saveFile:enabled');
-      assert.match(warnings.shift(),/可能丢失/);
+      assert.deepEqual(warnings,[]);
+      assert.deepEqual(downloads,[]);
+      assert.equal(await page.evaluate(() => window.pickers),0);
       assert.equal(await page.evaluate(() => disk.writes),writes);
       assert.deepEqual(await bytes(),original);
       await page.waitForSelector('.file-tab.active.dirty');
     }
     fixture('check');
     assert.deepEqual(errors,[]);
-    console.log('PASS DOCX and XLSX original saves, formatting, repeated writes, undo and cancelled unsafe edits');
+    console.log('PASS DOCX and XLSX original saves, formatting, repeated writes, undo and silent protection against unsafe edits');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; }).finally(() => fs.rmSync(dir,{recursive:true,force:true}));

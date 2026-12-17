@@ -42,7 +42,14 @@ const base = process.env.BASE || 'http://127.0.0.1:4286/';
       // Keep normal Chrome FileSystemFileHandles and intercept only the
       // permission response or the specific point in a write being tested.
       const prototype = FileSystemFileHandle.prototype, create = prototype.createWritable;
-      prototype.requestPermission = async ({mode}) => mode === 'readwrite' && window.deny ? 'denied' : 'granted';
+      window.permission = 'granted';
+      window.writeRequests = 0;
+      prototype.queryPermission = async ({mode}) => mode === 'readwrite' ? window.permission : 'granted';
+      prototype.requestPermission = async ({mode}) => {
+        if (mode !== 'readwrite') return 'granted';
+        window.writeRequests++;
+        return window.permission = window.grantResult;
+      };
       prototype.createWritable = async function(options) {
         const stream = await create.call(this,options);
         if (window.delay || window.fail) {
@@ -59,24 +66,49 @@ const base = process.env.BASE || 'http://127.0.0.1:4286/';
     await page.goto(new URL('workspace/index.html',base).href);
     await launch('notes.txt','旧文字');
     assert.equal(await page.innerText('#saveFile span'),'保存');
+    assert.equal((await page.innerText('#saveAs')).trim(),'另存为');
     await paper.fill('第一版');
     await paper.press('Control+s');
     await state('已保存');
     assert.equal(await read('notes.txt'),'第一版');
+    assert.equal(await page.evaluate(() => writeRequests),0);
     await paper.fill('第二版');
     await Promise.all([page.waitForEvent('download'),page.click('#export')]);
     await state('未保存');
     assert.equal(await read('notes.txt'),'第一版');
-    await page.evaluate(() => window.deny = true);
+    // Neither Save nor its keyboard shortcuts may open a permission dialog.
+    // A separate user action can grant access and finish the pending save.
+    await page.evaluate(() => { window.permission = 'prompt'; window.grantResult = 'denied'; });
     await paper.press('Meta+s');
-    await toast('没有写入权限');
-    await state('未保存');
+    await toast('允许写入');
+    await page.waitForSelector('#grantWrite:enabled');
+    assert.equal(await page.evaluate(() => writeRequests),0);
     assert.equal(await read('notes.txt'),'第一版');
-    await page.evaluate(() => { window.deny = false; window.fail = true; });
+    await page.click('#grantWrite');
+    await toast(/没有写入权限|未获.*权限|拒绝/);
+    await state('未保存');
+    assert.equal(await page.evaluate(() => writeRequests),1);
+    assert.equal(await read('notes.txt'),'第一版');
+    await page.click('#saveFile');
+    await toast(/允许写入|没有写入权限|拒绝/);
+    await state('未保存');
+    assert.equal(await page.evaluate(() => writeRequests),1);
+    assert.equal(await read('notes.txt'),'第一版');
+    await page.evaluate(() => { window.permission = 'prompt'; window.grantResult = 'granted'; });
+    await paper.press('Control+s');
+    await toast('允许写入');
+    await page.click('#grantWrite');
+    await state('已保存');
+    assert.equal(await page.evaluate(() => writeRequests),2);
+    assert.equal(await read('notes.txt'),'第二版');
+    assert.deepEqual(await page.evaluate(() => pickers),[]);
+    await paper.fill('第二版修订');
+    await state('未保存');
+    await page.evaluate(() => window.fail = true);
     await page.click('#saveFile');
     await toast('模拟写入失败');
     await state('未保存');
-    assert.equal(await read('notes.txt'),'第一版');
+    assert.equal(await read('notes.txt'),'第二版');
 
     await page.evaluate(() => { window.fail = false; window.delay = true; });
     await paper.press('Control+s');
@@ -85,10 +117,11 @@ const base = process.env.BASE || 'http://127.0.0.1:4286/';
     await page.evaluate(() => { window.delay = false; window.release(); });
     await toast('仍有新修改');
     await state('未保存');
-    assert.equal(await read('notes.txt'),'第二版');
+    assert.equal(await read('notes.txt'),'第二版修订');
     await paper.press('Meta+s');
     await state('已保存');
     assert.equal(await read('notes.txt'),'第三版');
+    assert.equal(await page.evaluate(() => writeRequests),2);
     await page.evaluate(() => write('notes.txt','外部编辑后的内容'));
     await paper.fill('保留我的编辑');
     await paper.press('Control+s');
@@ -109,6 +142,19 @@ const base = process.env.BASE || 'http://127.0.0.1:4286/';
     await state('已保存');
     assert.equal(await read('notes - 副本.txt'),'修改新文件');
     assert.equal(await read('notes.txt'),'外部编辑后的内容');
+    // Renaming the proposed copy must never silently redirect a regular save.
+    await page.fill('#name','归档.txt');
+    await paper.fill('原地更新');
+    await state('未保存');
+    await page.click('#saveFile');
+    await state('已保存');
+    assert.equal(await read('notes - 副本.txt'),'原地更新');
+    assert.equal(await page.inputValue('#name'),'归档.txt');
+    assert.deepEqual(await page.evaluate(() => pickers),['notes - 副本.txt','notes - 副本.txt']);
+    await page.click('#saveAs');
+    await page.waitForFunction(() => pickers.length === 3);
+    await state('已保存');
+    assert.equal(await read('归档.txt'),'原地更新');
 
     for (const [name,sep] of [['数量.csv',','],['采购.tsv','\t']]) {
       await launch(name,'\uFEFFA'+sep+'B'+sep+'C\r\n1'+sep+'7'+sep+'=B2*2\r\n');
@@ -126,6 +172,12 @@ const base = process.env.BASE || 'http://127.0.0.1:4286/';
     await current('未命名文档.docx');
     await paper.fill('新建内容');
     await paper.press('Control+s');
+    await toast('另存为');
+    await state('未保存');
+    assert.equal(await paper.innerText(),'新建内容');
+    assert.equal(await page.innerText('#saveFile span'),'保存');
+    assert.equal(await page.evaluate(() => pickers.length),3);
+    await page.click('#saveAs');
     await state('已保存');
     assert.equal(await page.innerText('#saveFile span'),'保存');
     await paper.fill('再次保存');
@@ -133,7 +185,7 @@ const base = process.env.BASE || 'http://127.0.0.1:4286/';
     await paper.press('Meta+s');
     await state('已保存');
     assert.equal((await read('未命名文档.docx')).slice(0,2),'PK');
-    assert.deepEqual(await page.evaluate(() => pickers),['notes - 副本.txt','notes - 副本.txt','未命名文档.docx']);
+    assert.deepEqual(await page.evaluate(() => pickers),['notes - 副本.txt','notes - 副本.txt','归档.txt','未命名文档.docx']);
     await page.click('.file-tab.active .tab-close');
     await page.evaluate(async () => window.launch({files:[await disk('未命名文档.docx')]}));
     await current('未命名文档.docx');
@@ -145,7 +197,7 @@ const base = process.env.BASE || 'http://127.0.0.1:4286/';
     await current(deck);
     const outline = editor.locator('#outline');
     await outline.fill('原始标题\n第一段');
-    await outline.press('Control+s');
+    await outline.press('Control+Shift+s');
     await state('已保存');
     async function reopenDeck() {
       await page.click('.file-tab.active .tab-close');
@@ -162,10 +214,38 @@ const base = process.env.BASE || 'http://127.0.0.1:4286/';
     }
     await reopenDeck();
     assert.equal(await title.innerText(),'第二次修改');
+    // Images used to display a confirmation for each overwrite. Check the
+    // encoded file itself to ensure a silent save actually applied the edit.
+    await page.evaluate(async () => {
+      const source = new OffscreenCanvas(32,18);
+      source.getContext('2d').fillRect(0,0,12,8);
+      window.launch({files:[await write('旋转.png',await source.convertToBlob())]});
+    });
+    await current('旋转.png');
+    await editor.locator('#rotate').click();
+    await state('未保存');
+    await page.click('#saveFile');
+    await state('已保存');
+    assert.deepEqual(await page.evaluate(async () => {
+      const image = await createImageBitmap(await (await disk('旋转.png')).getFile());
+      return [image.width,image.height];
+    }),[18,32]);
+
+    // A plain File has a name but no original write handle. A regular save
+    // must never trigger the picker, download a copy or discard its changes.
+    await page.setInputFiles('#pick',{name:'只读.txt',mimeType:'text/plain',buffer:Buffer.from('只读内容')});
+    await current('只读.txt');
+    await paper.fill('继续编辑');
+    await page.click('#saveFile');
+    await toast('另存为');
+    await state('未保存');
+    assert.equal(await paper.innerText(),'继续编辑');
+    assert.equal(await page.evaluate(() => pickers.length),5);
+    assert.equal(await page.evaluate(() => writeRequests),2);
     assert.deepEqual(errors,[]);
     assert.deepEqual(downloads,['notes - 副本.docx']);
     assert.deepEqual(prompts,[]);
-    console.log('PASS: write in place, permission denial, abort, concurrent edits, external conflict, save as, UTF-8 CSV/TSV, DOCX reopen');
+    console.log('PASS: silent save, explicit permission and Save As, abort, concurrent edits, external conflict, CSV/TSV, DOCX/PPTX reopen');
   } catch (error) {
     console.error(errors,prompts,await page.locator('#state,#toast').allTextContents());
     throw error;

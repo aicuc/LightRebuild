@@ -2,15 +2,17 @@
 // (MS-PPT 2.1.2), then translate its slide tree into the editable PPTX subset.
 // Never scan for text in old revisions, notes, VBA, or embedded OLE objects.
 async function importLegacyPpt(file) {
-  const converted = convertLegacyPpt(await readCompoundFile(file));
+  const stream = await readCompoundFile(file), mapping = [];
+  const converted = convertLegacyPpt(stream,mapping);
   await openPresentation(converted.blob);
+  session.buildLegacy = exported => saveLegacyPpt(file,stream,mapping,exported);
   document.querySelector('.layout-mode').textContent = 'PPT 兼容模式';
   document.querySelector('main > .format').textContent =
     (converted.simplified ? '部分内容已简化。' : '') +
-    '点击文字可编辑，导出为 PPTX 副本。复杂版式可能有差异，备注、动画和宏不保留。';
+    '普通文本框可直接保存到 PPT。复杂修改请另存为 PPTX，转换后备注、动画和宏可能丢失。';
 }
 
-function convertLegacyPpt(stream) {
+function convertLegacyPpt(stream,mapping) {
   const invalid = 'PPT 文件损坏或格式不受支持，请用 PowerPoint 97–2003 格式或 PPTX。';
   const check = (ok, message = invalid) => ensure(ok, message);
   function view(bytes) {
@@ -29,6 +31,7 @@ function convertLegacyPpt(stream) {
     const data = new DataView(v.buffer,v.byteOffset+at+8,length);
     data.type = u16(v,at+2);
     data.instance = u16(v,at) >>> 4;
+    if (mapping) data.parent = v;
     return data;
   }
   function children(v) {
@@ -88,6 +91,7 @@ function convertLegacyPpt(stream) {
     if (!text) return;
     if (item.type === 4001) text.style = item;
     if (item.type !== 4000 && item.type !== 4008) return;
+    if (mapping) text.atom = text.atom === undefined ? item : null;
     check((characters+=item.byteLength) <= 4*1024*1024, dense);
     const data = new Uint8Array(item.buffer,item.byteOffset,item.byteLength);
     if (item.type === 4000) {
@@ -143,7 +147,7 @@ function convertLegacyPpt(stream) {
   function styles(text) {
     const data = text.style, paragraphs = [], runs = [];
     if (!data) return {paragraphs,runs};
-    let offset = 0;
+    let offset = 0, understood = true;
     const word = () => {offset+=2; return u16(data,offset-2)};
     const dword = () => {offset+=4; return u32(data,offset-4)};
     try {
@@ -153,6 +157,7 @@ function convertLegacyPpt(stream) {
         end += count;
         word(); // indent level
         const mask = dword(), bullet = mask & 15 ? word() & 1 : false;
+        if (mask & ~0x3ffdff) understood = false;
         if (mask & 128) word();
         if (mask & 16) word();
         if (mask & 64) word();
@@ -170,27 +175,31 @@ function convertLegacyPpt(stream) {
         paragraphs.push({end,align,bullet});
       }
       for (let end = 0; end <= text.value.length && offset < data.byteLength;) {
-        const count = dword();
+        const at = offset, count = dword();
         if (!count) throw new RangeError();
         end += count;
         const mask = dword(), flags = mask & 0x3fff ? word() : undefined;
+        if (mask & ~0xef3fff) understood = false;
         for (const bit of [0x10000,0x200000,0x400000,0x800000]) if (mask & bit) word();
         const size = mask & 0x20000 ? word() : 0;
         const color = mask & 0x40000 ? dword() : undefined;
         if (mask & 0x80000) word();
         check(runs.length<40000,dense);
-        runs.push({end,flags,size,color});
+        runs.push({end,flags,size,color,at});
       }
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
       simplified = true;
+      understood = false;
     }
-    return {paragraphs,runs};
+    return {paragraphs,runs,complete:understood && offset === data.byteLength};
   }
 
   const rgb = value => [0,8,16].map(shift=>((value>>>shift)&255).toString(16).padStart(2,'0')).join('');
   const solid = hex => '<a:solidFill><a:srgbClr val="'+hex+'"/></a:solidFill>';
   function renderPage({ref,outline}) {
+    const boxes = [];
+    if (mapping) mapping.push(boxes);
     const slide = children(record(doc,offsets.get(ref),1006));
     const colors = slide.find(item=>item.type===2032 && item.instance===1);
     const scheme = (index,fallback) => index<8 && colors?.byteLength>=32 ? rgb(u32(colors,index*4)) : fallback;
@@ -206,7 +215,9 @@ function convertLegacyPpt(stream) {
     function textBody(text,props) {
       // A malformed file may point thousands of shapes at the same outline.
       check((rendered+=text.value.length)<=2*1024*1024,dense);
-      const {paragraphs,runs} = styles(text);
+      const {paragraphs,runs,complete} = styles(text);
+      const parts = [];
+      if (mapping) boxes.push({text,parts,paragraphs,runs,complete});
       const title = text.kind===0 || text.kind===6;
       let p = 0, r = 0, start = 0;
       const lines = text.value.split(/[\r\n\v]/,40001);
@@ -222,6 +233,7 @@ function convertLegacyPpt(stream) {
           while (runs[r]?.end <= start) r++;
           const run = runs[r], stop = Math.min(end,run?.end ?? end);
           const value = line.slice(start-lineStart,stop-lineStart);
+          if (mapping) parts.push(value);
           const flags = run?.flags ?? (title ? 1 : 0);
           const size = run?.size>0 && run.size<=400 ? run.size : title ? 32 : 18;
           const color = run?.color, index = color>>>24;

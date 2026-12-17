@@ -2,9 +2,9 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), vm = require('node:vm');
 
-const source = ['office.js','pptx.js','workspace/ppt.js']
+const source = ['office.js','pptx.js','workspace/ppt.js','workspace/ppt-save.js']
   .map(name=>fs.readFileSync('src/'+name,'utf8')).join('\n');
-const {convertLegacyPpt,unpack} = vm.runInNewContext(source+';({convertLegacyPpt,unpack})',
+const {convertLegacyPpt,unpack,rewritePptStreams} = vm.runInNewContext(source+';({convertLegacyPpt,unpack,rewritePptStreams})',
   {Blob,TextDecoder,TextEncoder,$:()=>({})});
 const cat = (...parts) => Buffer.concat(parts);
 const short = n => {const v = Buffer.alloc(2); v.writeUInt16LE(n); return v};
@@ -81,4 +81,36 @@ test('PPT rejects encryption, cyclic edits, missing streams and broken persist r
     corrupt(data);
     assert.throws(data.convert,/PPT/);
   }
+});
+
+test('PPT saves preserve later slide references when a text atom grows or shrinks',()=>{
+  const doc = container(1000,rec(1001,cat(long(5760),long(4320),Buffer.alloc(32))),
+    container(4080,persist(2),persist(3)));
+  const first = slide(shape(anchor,container(0xf00d,rec(3999,long(4)),rec(4008,Buffer.from('ABC')))));
+  const last = slide(shape(anchor,container(0xf00d,text('末页'))));
+  const directory = rec(6002,cat(long(0x300001),long(0),long(doc.length),long(doc.length+first.length)));
+  const offset = doc.length+first.length+last.length;
+  const edit = rec(4085,cat(Buffer.alloc(12),long(offset),long(1),long(4),long(0)));
+  const streams = {
+    'Current User':rec(4086,cat(long(20),long(0xe391c05f),long(offset+directory.length),Buffer.alloc(12))),
+    'PowerPoint Document':cat(doc,first,last,directory,edit)
+  };
+  const read = name => streams[name], mapping = [];
+  convertLegacyPpt(read,mapping);
+  const raw = Buffer.from(streams['PowerPoint Document']);
+  for (const title of ['A','新的第一张幻灯片','一'.repeat(2048)]) {
+    const changes = rewritePptStreams(read,mapping,[[title],['末页']]);
+    const reopened = [];
+    convertLegacyPpt(name=>changes.get(name),reopened);
+    assert.equal(reopened[0][0].parts[0],title);
+    assert.equal(reopened[1][0].parts[0],'末页');
+  }
+  assert.equal(rewritePptStreams(read,mapping,[['ABC'],['末页']]).size,0);
+  for (const invalid of ['', '内容\n换行','a'.repeat(32768)]) {
+    assert.throws(()=>rewritePptStreams(read,mapping,[[invalid],['末页']]));
+  }
+  assert.deepEqual(streams['PowerPoint Document'],raw);
+  const incremental = fixture().streams, previous = name=>incremental[name], history = [];
+  convertLegacyPpt(previous,history);
+  assert.throws(()=>rewritePptStreams(previous,history,[['第一页'],['第二页']]));
 });

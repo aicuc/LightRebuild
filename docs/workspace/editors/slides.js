@@ -292,7 +292,7 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
   // larger images may use multiple extra DIFAT sectors linked by their last word.
   const count = u32(source,44), extra = u32(source,72);
   check(count > 0 && count + extra <= total && count*sectorSize >= total*4);
-  const fat = new Uint8Array(count*sectorSize), reserved = new Set();
+  const fat = new Uint8Array(count*sectorSize), reserved = new Set(), fatIds = [];
   function tableBlock(id) {
     check(!reserved.has(id));
     reserved.add(id);
@@ -301,7 +301,9 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
   let written = 0, next = u32(source,68);
   function addFat(list) {
     for (let p=0; p<list.length && written<count; p+=4) {
-      fat.set(tableBlock(u32(list,p)), written++ * sectorSize);
+      const id = u32(list,p);
+      fat.set(tableBlock(id), written++ * sectorSize);
+      fatIds.push(id);
     }
   }
   addFat(source.subarray(76,512));
@@ -312,8 +314,8 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
   }
   check(written === count && (!extra || next === end));
 
-  function chain(index, length, bytes = sectors, links = fat, size = sectorSize) {
-    const ids = [], seen = new Set();
+  function chainIds(index, length, bytes, links, size, seen = new Set()) {
+    const ids = [];
     const limit = length ?? bytes.length;
     check(limit <= bytes.length);
     while (index !== end) {
@@ -324,6 +326,10 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
       index = u32(links,4*index);
     }
     if (length !== undefined) check(ids.length === Math.ceil(length/size));
+    return ids;
+  }
+  function chain(index, length, bytes = sectors, links = fat, size = sectorSize) {
+    const ids = chainIds(index,length,bytes,links,size);
     const data = new Uint8Array(ids.length*size);
     ids.forEach((id,i) => data.set(block(bytes,id,size),i*size));
     return data.subarray(0,length);
@@ -352,7 +358,7 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
     return u32(entry,120);
   }
   let mini, miniFat;
-  return name => {
+  function read(name) {
     const entry = entries.get(name.toLowerCase());
     if (!entry) return null;
     const size = length(entry), first = u32(entry,116);
@@ -361,7 +367,90 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
     mini ??= chain(u32(dir,116),length(dir));
     miniFat ??= chain(u32(source,60),u32(source,64)*sectorSize);
     return chain(first,size,mini,miniFat,64);
+  }
+
+  // A narrow write path for PowerPoint 97–2003. Reuse the original sectors
+  // for the two edited streams. Keep the directory tree and unrelated data
+  // intact, and never mutate the source used by subsequent saves and undo.
+  read.repack = changes => {
+    const doc = entries.get('powerpoint document'), user = entries.get('current user');
+    const documentBytes = changes.get('PowerPoint Document'), current = changes.get('Current User');
+    const bytes = value => ArrayBuffer.isView(value) && value.BYTES_PER_ELEMENT === 1;
+    check(doc && user && bytes(documentBytes) && changes.size === (current ? 2 : 1));
+    check(length(doc) >= 4096 && documentBytes.length >= 4096 && length(user) > 0 && length(user) < 4096);
+    check(!current || (bytes(current) && current.length === length(user)));
+    check(!Array.from(entries.keys()).some(name => /digitalsignature|encryptedpackage/.test(name)));
+
+    // Require a flat, fully accounted-for directory. Even a chain belonging
+    // to an unrelated property stream must not share sectors with an edit.
+    const perFat = sectorSize/4;
+    check((count-1)*perFat < total && (extra || u32(source,68) === end));
+    check(version !== 3 || u32(source,40) === 0);
+    const used = new Set(reserved), usedMini = new Set();
+    const regular = (start,len) => chainIds(start,len,sectors,fat,sectorSize,used);
+    const directory = regular(u32(source,48),dir.length);
+    const root = regular(u32(dir,116),length(dir));
+    regular(u32(source,60),u32(source,64)*sectorSize);
+    check(length(dir)%64 === 0 && !u32(dir,124));
+    mini ??= chain(u32(dir,116),length(dir));
+    miniFat ??= chain(u32(source,60),u32(source,64)*sectorSize);
+    for (let i=1; i<dir.length/128; i++) {
+      const type = dir[i*128+66];
+      check(type === 2 ? seen.has(i) : !type && !seen.has(i));
+    }
+    let documentIds, currentIds;
+    for (const entry of entries.values()) {
+      check(!u32(entry,124) && u32(entry,76) === free);
+      const len = length(entry), start = u32(entry,116);
+      if (!len) { check(start === end); continue; }
+      const ids = len >= 4096 ? regular(start,len) : chainIds(start,len,mini,miniFat,64,usedMini);
+      if (entry === doc) documentIds = ids;
+      if (entry === user) currentIds = ids;
+    }
+
+    const tables = fatIds.slice(), tableSet = new Set(tables);
+    for (const id of reserved) check(u32(fat,4*id) === (tableSet.has(id) ? 0xfffffffd : 0xfffffffc));
+    for (let id=0; id<count*perFat; id++) check(used.has(id) || u32(fat,4*id) === free);
+    for (let id=0; id<miniFat.length/4; id++) check(usedMini.has(id) || u32(miniFat,4*id) === free);
+
+    // Allocate only at EOF. If the last FAT fills up, appended FAT sectors
+    // also need an entry each. Do not try to move or enlarge a DIFAT chain.
+    const needed = Math.ceil(documentBytes.length/sectorSize);
+    const append = Math.max(0,needed-documentIds.length);
+    const moreFat = Math.max(0,Math.ceil((total+append-count*perFat)/(perFat-1)));
+    check(!moreFat || (!extra && count+moreFat <= 109));
+    const size = (1+total+append+moreFat)*sectorSize;
+    check(size <= 64*1024*1024);
+    const out = new Uint8Array(size);
+    out.set(source);
+    const view = new DataView(out.buffer);
+    const put = (at,value) => view.setUint32(at,value,true);
+    const start = id => (id+1)*sectorSize;
+    const link = (id,value) => put(start(tables[Math.floor(id/perFat)]) + 4*(id%perFat),value);
+    for (let i=0; i<moreFat; i++) {
+      const id = total+append+i;
+      check(u32(source,76+4*tables.length) === free);
+      put(76+4*tables.length,id);
+      tables.push(id);
+      out.fill(255,start(id),start(id+1));
+    }
+    put(44,tables.length);
+    for (let i=count; i<tables.length; i++) link(tables[i],0xfffffffd);
+    for (let i=0; i<append; i++) documentIds.push(total+i);
+    for (let i=0; i<documentIds.length; i++) {
+      const id = documentIds[i], pos = start(id);
+      link(id,i >= needed ? free : i+1 === needed ? end : documentIds[i+1]);
+      if (documentBytes.length < length(doc) && (i+1)*sectorSize > documentBytes.length)
+        out.fill(0,pos,pos+sectorSize);
+      if (i < needed) out.set(documentBytes.subarray(i*sectorSize,(i+1)*sectorSize),pos);
+    }
+    const address = (ids,offset) => start(ids[Math.floor(offset/sectorSize)]) + offset%sectorSize;
+    put(address(directory,doc.byteOffset-dir.byteOffset+120),documentBytes.length);
+    if (current) currentIds.forEach((id,i) =>
+      out.set(current.subarray(i*64,(i+1)*64),address(root,id*64)));
+    return new Blob([out],{type:'application/vnd.ms-powerpoint'});
   };
+  return read;
 }
 
 document.querySelector('main > .format').textContent =
@@ -736,15 +825,17 @@ async function openPresentation(file) {
 // (MS-PPT 2.1.2), then translate its slide tree into the editable PPTX subset.
 // Never scan for text in old revisions, notes, VBA, or embedded OLE objects.
 async function importLegacyPpt(file) {
-  const converted = convertLegacyPpt(await readCompoundFile(file));
+  const stream = await readCompoundFile(file), mapping = [];
+  const converted = convertLegacyPpt(stream,mapping);
   await openPresentation(converted.blob);
+  session.buildLegacy = exported => saveLegacyPpt(file,stream,mapping,exported);
   document.querySelector('.layout-mode').textContent = 'PPT 兼容模式';
   document.querySelector('main > .format').textContent =
     (converted.simplified ? '部分内容已简化。' : '') +
-    '点击文字可编辑，导出为 PPTX 副本。复杂版式可能有差异，备注、动画和宏不保留。';
+    '普通文本框可直接保存到 PPT。复杂修改请另存为 PPTX，转换后备注、动画和宏可能丢失。';
 }
 
-function convertLegacyPpt(stream) {
+function convertLegacyPpt(stream,mapping) {
   const invalid = 'PPT 文件损坏或格式不受支持，请用 PowerPoint 97–2003 格式或 PPTX。';
   const check = (ok, message = invalid) => ensure(ok, message);
   function view(bytes) {
@@ -763,6 +854,7 @@ function convertLegacyPpt(stream) {
     const data = new DataView(v.buffer,v.byteOffset+at+8,length);
     data.type = u16(v,at+2);
     data.instance = u16(v,at) >>> 4;
+    if (mapping) data.parent = v;
     return data;
   }
   function children(v) {
@@ -822,6 +914,7 @@ function convertLegacyPpt(stream) {
     if (!text) return;
     if (item.type === 4001) text.style = item;
     if (item.type !== 4000 && item.type !== 4008) return;
+    if (mapping) text.atom = text.atom === undefined ? item : null;
     check((characters+=item.byteLength) <= 4*1024*1024, dense);
     const data = new Uint8Array(item.buffer,item.byteOffset,item.byteLength);
     if (item.type === 4000) {
@@ -877,7 +970,7 @@ function convertLegacyPpt(stream) {
   function styles(text) {
     const data = text.style, paragraphs = [], runs = [];
     if (!data) return {paragraphs,runs};
-    let offset = 0;
+    let offset = 0, understood = true;
     const word = () => {offset+=2; return u16(data,offset-2)};
     const dword = () => {offset+=4; return u32(data,offset-4)};
     try {
@@ -887,6 +980,7 @@ function convertLegacyPpt(stream) {
         end += count;
         word(); // indent level
         const mask = dword(), bullet = mask & 15 ? word() & 1 : false;
+        if (mask & ~0x3ffdff) understood = false;
         if (mask & 128) word();
         if (mask & 16) word();
         if (mask & 64) word();
@@ -904,27 +998,31 @@ function convertLegacyPpt(stream) {
         paragraphs.push({end,align,bullet});
       }
       for (let end = 0; end <= text.value.length && offset < data.byteLength;) {
-        const count = dword();
+        const at = offset, count = dword();
         if (!count) throw new RangeError();
         end += count;
         const mask = dword(), flags = mask & 0x3fff ? word() : undefined;
+        if (mask & ~0xef3fff) understood = false;
         for (const bit of [0x10000,0x200000,0x400000,0x800000]) if (mask & bit) word();
         const size = mask & 0x20000 ? word() : 0;
         const color = mask & 0x40000 ? dword() : undefined;
         if (mask & 0x80000) word();
         check(runs.length<40000,dense);
-        runs.push({end,flags,size,color});
+        runs.push({end,flags,size,color,at});
       }
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
       simplified = true;
+      understood = false;
     }
-    return {paragraphs,runs};
+    return {paragraphs,runs,complete:understood && offset === data.byteLength};
   }
 
   const rgb = value => [0,8,16].map(shift=>((value>>>shift)&255).toString(16).padStart(2,'0')).join('');
   const solid = hex => '<a:solidFill><a:srgbClr val="'+hex+'"/></a:solidFill>';
   function renderPage({ref,outline}) {
+    const boxes = [];
+    if (mapping) mapping.push(boxes);
     const slide = children(record(doc,offsets.get(ref),1006));
     const colors = slide.find(item=>item.type===2032 && item.instance===1);
     const scheme = (index,fallback) => index<8 && colors?.byteLength>=32 ? rgb(u32(colors,index*4)) : fallback;
@@ -940,7 +1038,9 @@ function convertLegacyPpt(stream) {
     function textBody(text,props) {
       // A malformed file may point thousands of shapes at the same outline.
       check((rendered+=text.value.length)<=2*1024*1024,dense);
-      const {paragraphs,runs} = styles(text);
+      const {paragraphs,runs,complete} = styles(text);
+      const parts = [];
+      if (mapping) boxes.push({text,parts,paragraphs,runs,complete});
       const title = text.kind===0 || text.kind===6;
       let p = 0, r = 0, start = 0;
       const lines = text.value.split(/[\r\n\v]/,40001);
@@ -956,6 +1056,7 @@ function convertLegacyPpt(stream) {
           while (runs[r]?.end <= start) r++;
           const run = runs[r], stop = Math.min(end,run?.end ?? end);
           const value = line.slice(start-lineStart,stop-lineStart);
+          if (mapping) parts.push(value);
           const flags = run?.flags ?? (title ? 1 : 0);
           const size = run?.size>0 && run.size<=400 ? run.size : title ? 32 : 18;
           const color = run?.color, index = color>>>24;
@@ -1059,4 +1160,174 @@ function convertLegacyPpt(stream) {
   check(pages.some(p=>p.shapes || p.images.length), 'PPT 中没有可读取的文字、图片或基本图形，请另存为 PPTX 后再打开。');
   const blob = packPptx(pages,width,height,['FFFFFF','202020','3763AF'],files,types);
   return {blob,simplified};
+}
+
+// MS-PPT 2.3 and 2.9. Only rewrite ordinary, single-paragraph slide text
+// boxes in a complete (non-incremental) save. Reject any unmodelled range
+// references, e.g. a hyperlink, rather than shifting them to the wrong text.
+async function saveLegacyPpt(file,stream,mapping,exported) {
+  try {
+    const read = await unpack(exported), values = [];
+    for (let i = 0; i < mapping.length; i++) {
+      const slide = await read('ppt/slides/slide'+(i+1)+'.xml');
+      values.push(tags(slide,'t').map(t=>t.textContent));
+    }
+    const changes = rewritePptStreams(stream,mapping,values);
+    if (!changes.size) return file;
+    const result = stream.repack(changes);
+    // Check every visible run through the actual CFB/PPT reader before a
+    // single byte reaches the original file. The source stays immutable.
+    const reopened = [];
+    convertLegacyPpt(await readCompoundFile(result),reopened);
+    ensure(reopened.length === values.length);
+    reopened.forEach((boxes,i)=>{
+      const parts = boxes.flatMap(box=>box.parts);
+      ensure(parts.length === values[i].length && parts.every((part,j)=>part === values[i][j]));
+    });
+    return result;
+  } catch {
+    return null;
+  }
+}
+
+function rewritePptStreams(stream,mapping,values) {
+  const edits = [];
+  ensure(mapping.length === values.length);
+  mapping.forEach((boxes,i)=>{
+    let offset = 0;
+    for (const box of boxes) {
+      const parts = values[i].slice(offset,offset+box.parts.length);
+      ensure(parts.length === box.parts.length);
+      if (parts.some((s,j)=>s !== box.parts[j])) edits.push({box,parts});
+      offset += parts.length;
+    }
+    ensure(offset === values[i].length);
+  });
+  if (!edits.length) return new Map();
+
+  const current = Uint8Array.from(stream('Current User'));
+  const bytes = Uint8Array.from(stream('PowerPoint Document'));
+  const user = new DataView(current.buffer), doc = new DataView(bytes.buffer);
+  const word = at => doc.getUint16(at,true), dword = at => doc.getUint32(at,true);
+  const put = (at,v) => doc.setUint32(at,v,true);
+  const type = at => word(at+2), length = at => dword(at+4);
+  const edit = user.getUint32(16,true), directory = dword(edit+20);
+  ensure(user.getUint16(2,true) === 4086 && user.getUint32(12,true) === 0xe391c05f);
+  ensure(type(edit) === 4085 && length(edit) === 28 && !dword(edit+16) && edit+36 === bytes.length);
+  ensure([6001,6002].includes(type(directory)) && directory+8+length(directory) === edit);
+
+  const replacements = [], growth = new Map();
+  let size = bytes.length;
+  for (const {box,parts} of edits) {
+    const {text,paragraphs,runs,complete} = box, atom = text.atom;
+    const next = parts.join('');
+    ensure(atom && box.parts.join('') === text.value && next.length <= 32767);
+    ensure(parts.every(s=>s && !/[\x00-\x1f\ufeff\ufffd]/.test(s)));
+    // Ascend through the textbox, shape, groups, drawing and slide. An
+    // outline shared between multiple shapes is not an independent textbox.
+    const parents = [];
+    for (let v = atom.parent; v?.type; v = v.parent) parents.push(v);
+    const slide = parents.at(-1), boxRecord = parents[0];
+    ensure(boxRecord.type === 0xf00d && parents[1].type === 0xf004 &&
+      parents.slice(2,-3).every(v=>v.type === 0xf003) && parents.at(-3).type === 0xf002 &&
+      parents.at(-2).type === 1036 && slide.type === 1006);
+    const at = v => v.byteOffset-slide.parent.byteOffset-8;
+    const pos = at(atom), end = at(boxRecord)+8+boxRecord.byteLength;
+    const seen = new Set();
+    let spec;
+    for (let p = at(boxRecord)+8; p < end; p += 8+length(p)) {
+      const kind = type(p);
+      ensure(!seen.has(kind) && p+8+length(p)<=end && !word(p));
+      seen.add(kind);
+      if (kind === 3999) ensure(p === at(boxRecord)+8 && length(p) === 4);
+      else if (kind === 4000 || kind === 4008) ensure(p === pos);
+      else if (kind === 4001) ensure(text.style && at(text.style) === p);
+      else if (kind === 4010) spec = p;
+      else ensure(kind === 4006); // TextRulerAtom, no character positions.
+    }
+    ensure(seen.has(3999) && seen.has(atom.type));
+    // Paragraph/character runs cover the terminating paragraph mark as well
+    // as the visible UTF-16 code units. Preserve all formatting exceptions.
+    const oldCount = text.value.length+1, newCount = next.length+1;
+    if (text.style) {
+      ensure(complete && paragraphs.length === 1 && paragraphs[0].end === oldCount &&
+        runs.length === parts.length && runs.at(-1).end === oldCount);
+      const first = at(text.style)+8;
+      put(first,newCount);
+      runs.forEach(({at},i)=>put(first+at,parts[i].length+(i === parts.length-1 ? 1 : 0)));
+    }
+    if (spec !== undefined) {
+      // Plain spelling/language ranges only. They must span the whole box or
+      // coincide exactly with the character runs emitted by the importer.
+      const limit = spec+8+length(spec);
+      let count = 0, r = 0;
+      for (let p = spec+8; p < limit;) {
+        const flags = dword(p+4);
+        ensure(!(flags & ~7) && dword(p));
+        count += dword(p);
+        if (!r && count === oldCount) put(p,newCount);
+        else {
+          ensure(count === runs[r]?.end);
+          put(p,parts[r].length+(r === parts.length-1 ? 1 : 0));
+        }
+        r++;
+        p += 8+2*((flags & 1)+((flags>>>1)&1)+((flags>>>2)&1));
+        ensure(p <= limit);
+      }
+      ensure(count === oldCount);
+    }
+
+    const wide = atom.type === 4000 || /[^\x00-\xff]/.test(next);
+    const data = new Uint8Array(next.length*(wide ? 2 : 1));
+    for (let i = 0; i < next.length; i++) {
+      const c = next.charCodeAt(i);
+      if (wide) { data[2*i] = c; data[2*i+1] = c>>>8; }
+      else data[i] = c;
+    }
+    const delta = data.length-atom.byteLength;
+    size += delta;
+    ensure(size <= 64*1024*1024);
+    doc.setUint16(pos+2,wide ? 4000 : 4008,true);
+    put(pos+4,data.length);
+    replacements.push({start:pos+8,stop:pos+8+atom.byteLength,data});
+    for (const parent of parents) growth.set(at(parent),(growth.get(at(parent)) || 0)+delta);
+  }
+
+  // The persist directory uses absolute byte offsets, not slide numbers.
+  // Rebase entries in physical order, including unmodified masters and notes.
+  const moved = new Map();
+  let shift = 0;
+  for (let p = 0; p < directory; p += 8+length(p)) {
+    ensure(moved.size < 250000 && p+8+length(p) <= directory && ![4085,6001,6002].includes(type(p)));
+    moved.set(p,p+shift);
+    shift += growth.get(p) || 0;
+  }
+  ensure(size === bytes.length+shift);
+  for (const [p,delta] of growth) put(p+4,length(p)+delta);
+  const ids = new Set();
+  for (let p = directory+8; p < edit;) {
+    const count = dword(p)>>>20, first = dword(p)&0xfffff;
+    p += 4;
+    ensure(count && first && p+count*4 <= edit);
+    for (let i = 0; i < count; i++,p+=4) {
+      ensure(!ids.has(first+i) && moved.has(dword(p)));
+      ids.add(first+i);
+      put(p,moved.get(dword(p)));
+    }
+  }
+  put(edit+20,directory+shift);
+  user.setUint32(16,edit+shift,true);
+  const result = new Uint8Array(size);
+  let source = 0, target = 0;
+  for (const {start,stop,data} of replacements.sort((a,b)=>a.start-b.start)) {
+    ensure(start >= source && stop <= directory);
+    result.set(bytes.subarray(source,start),target);
+    target += start-source;
+    result.set(data,target);
+    target += data.length;
+    source = stop;
+  }
+  result.set(bytes.subarray(source),target);
+  ensure(target+bytes.length-source === size);
+  return new Map([['PowerPoint Document',result],['Current User',current]]);
 }

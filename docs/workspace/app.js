@@ -218,7 +218,7 @@ function updateToolbar() {
   $('export').disabled = !ready || id === 'play' || !!session.job;
   showSaveAction(session);
   $('name').readOnly = id === 'play';
-  $('name').title = id === 'play' ? name : '修改导出文件名';
+  $('name').title = id === 'play' ? name : '更改另存为或导出时的文件名';
   $('name').value = name;
   $('name').disabled = !ready || !!session.job;
   $('fileIcon').setAttribute('class','paper ' + id);
@@ -227,7 +227,7 @@ function updateToolbar() {
   const mediaLabel = {cut:'导出片段',pixel:'导出图片'}[id];
   const legacy = file && ['doc','xls','ppt'].includes(extension(file.name));
   const output = tools[id].types[0].toUpperCase();
-  $('export').querySelector('span').textContent = mediaLabel || (legacy ? '导出 ' + output + ' 副本'
+  $('export').title = $('export').querySelector('span').textContent = mediaLabel || (legacy ? '导出 ' + output + ' 副本'
     : mode === 'file' ? '导出副本' : '导出 ' + output);
   document.title = name + ' · 轻重构';
 }
@@ -390,7 +390,9 @@ $('switchTool').onclick = () => {
   activate(session);
 };
 $('export').onclick = () => send(session,{type:'save',copyOnly:!!saveTarget(session).handle});
-$('saveFile').onclick = event => requestSave(session,event.shiftKey);
+$('saveFile').onclick = () => requestSave(session);
+$('saveAs').onclick = () => requestSave(session,true);
+$('grantWrite').onclick = () => requestSave(session,false,true);
 $('name').oninput = () => {
   session.name = $('name').value.trim() || session.initialName;
   document.title = session.name + ' · 轻重构';
@@ -416,6 +418,8 @@ addEventListener('message', event => {
     clearTimeout(tab.timeout);
     delete tab.view;
     tab.ready = true;
+    tab.legacyWrite = !!event.data.legacyWrite;
+    tab.animated = !!event.data.animated;
     tab.imageFormat = event.data.imageFormat;
     if (tab.file) rememberCurrent(tab);
     if (tab === session) updateToolbar();
@@ -436,13 +440,14 @@ addEventListener('message', event => {
   } else if (type === 'prepared') {
     writeResult(tab,event.data);
   } else if (type === 'written' && tab.job?.token === event.data.token && tab.job?.writing) {
+    const note = tab.job.note;
     tab.job = null;
     tab.dirty = !!value;
     tab.written = !tab.dirty;
     tab.saved = false;
     labelTabs();
     if (tab === session) updateToolbar();
-    notify('已保存「'+tab.name+'」'+(tab.dirty ? '，仍有新修改未保存。' : ''));
+    notify('已保存「'+tab.file.name+'」'+(tab.dirty ? '，仍有新修改未保存。' : note || ''));
   } else if (type === 'dirty' || type === 'saved') {
     tab.dirty = !!value;
     tab.written = false;
@@ -578,11 +583,13 @@ addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing || $('guide').open) return;
   const key = e.key.toLowerCase();
   if (key === 'o') { e.preventDefault(); if (!e.repeat) $('open').click(); }
-  if (!session?.frame || session.id === 'play') return;
   if (key === 's') {
     e.preventDefault();
-    if (!e.repeat) requestSave(session,e.shiftKey);
-  } else if ((key === 'z' || key === 'y') && e.target !== $('name')) {
+    if (!e.repeat && session?.frame) requestSave(session,e.shiftKey);
+    return;
+  }
+  if (!session?.frame || session.id === 'play') return;
+  if ((key === 'z' || key === 'y') && e.target !== $('name')) {
     e.preventDefault();
     if (session.ready) send(session,{type:'history',redo:key === 'y' || e.shiftKey});
   }

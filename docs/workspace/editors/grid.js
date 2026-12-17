@@ -440,7 +440,7 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
   // larger images may use multiple extra DIFAT sectors linked by their last word.
   const count = u32(source,44), extra = u32(source,72);
   check(count > 0 && count + extra <= total && count*sectorSize >= total*4);
-  const fat = new Uint8Array(count*sectorSize), reserved = new Set();
+  const fat = new Uint8Array(count*sectorSize), reserved = new Set(), fatIds = [];
   function tableBlock(id) {
     check(!reserved.has(id));
     reserved.add(id);
@@ -449,7 +449,9 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
   let written = 0, next = u32(source,68);
   function addFat(list) {
     for (let p=0; p<list.length && written<count; p+=4) {
-      fat.set(tableBlock(u32(list,p)), written++ * sectorSize);
+      const id = u32(list,p);
+      fat.set(tableBlock(id), written++ * sectorSize);
+      fatIds.push(id);
     }
   }
   addFat(source.subarray(76,512));
@@ -460,8 +462,8 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
   }
   check(written === count && (!extra || next === end));
 
-  function chain(index, length, bytes = sectors, links = fat, size = sectorSize) {
-    const ids = [], seen = new Set();
+  function chainIds(index, length, bytes, links, size, seen = new Set()) {
+    const ids = [];
     const limit = length ?? bytes.length;
     check(limit <= bytes.length);
     while (index !== end) {
@@ -472,6 +474,10 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
       index = u32(links,4*index);
     }
     if (length !== undefined) check(ids.length === Math.ceil(length/size));
+    return ids;
+  }
+  function chain(index, length, bytes = sectors, links = fat, size = sectorSize) {
+    const ids = chainIds(index,length,bytes,links,size);
     const data = new Uint8Array(ids.length*size);
     ids.forEach((id,i) => data.set(block(bytes,id,size),i*size));
     return data.subarray(0,length);
@@ -500,7 +506,7 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
     return u32(entry,120);
   }
   let mini, miniFat;
-  return name => {
+  function read(name) {
     const entry = entries.get(name.toLowerCase());
     if (!entry) return null;
     const size = length(entry), first = u32(entry,116);
@@ -509,7 +515,90 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
     mini ??= chain(u32(dir,116),length(dir));
     miniFat ??= chain(u32(source,60),u32(source,64)*sectorSize);
     return chain(first,size,mini,miniFat,64);
+  }
+
+  // A narrow write path for PowerPoint 97–2003. Reuse the original sectors
+  // for the two edited streams. Keep the directory tree and unrelated data
+  // intact, and never mutate the source used by subsequent saves and undo.
+  read.repack = changes => {
+    const doc = entries.get('powerpoint document'), user = entries.get('current user');
+    const documentBytes = changes.get('PowerPoint Document'), current = changes.get('Current User');
+    const bytes = value => ArrayBuffer.isView(value) && value.BYTES_PER_ELEMENT === 1;
+    check(doc && user && bytes(documentBytes) && changes.size === (current ? 2 : 1));
+    check(length(doc) >= 4096 && documentBytes.length >= 4096 && length(user) > 0 && length(user) < 4096);
+    check(!current || (bytes(current) && current.length === length(user)));
+    check(!Array.from(entries.keys()).some(name => /digitalsignature|encryptedpackage/.test(name)));
+
+    // Require a flat, fully accounted-for directory. Even a chain belonging
+    // to an unrelated property stream must not share sectors with an edit.
+    const perFat = sectorSize/4;
+    check((count-1)*perFat < total && (extra || u32(source,68) === end));
+    check(version !== 3 || u32(source,40) === 0);
+    const used = new Set(reserved), usedMini = new Set();
+    const regular = (start,len) => chainIds(start,len,sectors,fat,sectorSize,used);
+    const directory = regular(u32(source,48),dir.length);
+    const root = regular(u32(dir,116),length(dir));
+    regular(u32(source,60),u32(source,64)*sectorSize);
+    check(length(dir)%64 === 0 && !u32(dir,124));
+    mini ??= chain(u32(dir,116),length(dir));
+    miniFat ??= chain(u32(source,60),u32(source,64)*sectorSize);
+    for (let i=1; i<dir.length/128; i++) {
+      const type = dir[i*128+66];
+      check(type === 2 ? seen.has(i) : !type && !seen.has(i));
+    }
+    let documentIds, currentIds;
+    for (const entry of entries.values()) {
+      check(!u32(entry,124) && u32(entry,76) === free);
+      const len = length(entry), start = u32(entry,116);
+      if (!len) { check(start === end); continue; }
+      const ids = len >= 4096 ? regular(start,len) : chainIds(start,len,mini,miniFat,64,usedMini);
+      if (entry === doc) documentIds = ids;
+      if (entry === user) currentIds = ids;
+    }
+
+    const tables = fatIds.slice(), tableSet = new Set(tables);
+    for (const id of reserved) check(u32(fat,4*id) === (tableSet.has(id) ? 0xfffffffd : 0xfffffffc));
+    for (let id=0; id<count*perFat; id++) check(used.has(id) || u32(fat,4*id) === free);
+    for (let id=0; id<miniFat.length/4; id++) check(usedMini.has(id) || u32(miniFat,4*id) === free);
+
+    // Allocate only at EOF. If the last FAT fills up, appended FAT sectors
+    // also need an entry each. Do not try to move or enlarge a DIFAT chain.
+    const needed = Math.ceil(documentBytes.length/sectorSize);
+    const append = Math.max(0,needed-documentIds.length);
+    const moreFat = Math.max(0,Math.ceil((total+append-count*perFat)/(perFat-1)));
+    check(!moreFat || (!extra && count+moreFat <= 109));
+    const size = (1+total+append+moreFat)*sectorSize;
+    check(size <= 64*1024*1024);
+    const out = new Uint8Array(size);
+    out.set(source);
+    const view = new DataView(out.buffer);
+    const put = (at,value) => view.setUint32(at,value,true);
+    const start = id => (id+1)*sectorSize;
+    const link = (id,value) => put(start(tables[Math.floor(id/perFat)]) + 4*(id%perFat),value);
+    for (let i=0; i<moreFat; i++) {
+      const id = total+append+i;
+      check(u32(source,76+4*tables.length) === free);
+      put(76+4*tables.length,id);
+      tables.push(id);
+      out.fill(255,start(id),start(id+1));
+    }
+    put(44,tables.length);
+    for (let i=count; i<tables.length; i++) link(tables[i],0xfffffffd);
+    for (let i=0; i<append; i++) documentIds.push(total+i);
+    for (let i=0; i<documentIds.length; i++) {
+      const id = documentIds[i], pos = start(id);
+      link(id,i >= needed ? free : i+1 === needed ? end : documentIds[i+1]);
+      if (documentBytes.length < length(doc) && (i+1)*sectorSize > documentBytes.length)
+        out.fill(0,pos,pos+sectorSize);
+      if (i < needed) out.set(documentBytes.subarray(i*sectorSize,(i+1)*sectorSize),pos);
+    }
+    const address = (ids,offset) => start(ids[Math.floor(offset/sectorSize)]) + offset%sectorSize;
+    put(address(directory,doc.byteOffset-dir.byteOffset+120),documentBytes.length);
+    if (current) currentIds.forEach((id,i) =>
+      out.set(current.subarray(i*64,(i+1)*64),address(root,id*64)));
+    return new Blob([out],{type:'application/vnd.ms-powerpoint'});
   };
+  return read;
 }
 
 'use strict';

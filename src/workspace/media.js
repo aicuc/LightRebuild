@@ -120,6 +120,20 @@ const mediaEditor = (() => {
     });
   }
 
+  // A canvas only holds one frame. Detect the animation flags before allowing
+  // the original image to be overwritten. openImage has checked the size.
+  async function animatedImage(file,ext) {
+    if (ext !== 'png' && ext !== 'webp') return false;
+    const data = new DataView(await file.arrayBuffer());
+    if (ext === 'webp') return data.byteLength >= 21 && data.getUint32(12) === 0x56503858 && !!(data.getUint8(20)&2);
+    for (let p=8; p+12<=data.byteLength; p+=12+data.getUint32(p)) {
+      const type = data.getUint32(p+4);
+      if (type === 0x6163544c) return true; // acTL
+      if (type === 0x49444154) return false; // IDAT
+    }
+    return false;
+  }
+
   async function openImage(file) {
     // A dropped File sometimes has no MIME type. The browser still validates
     // the encoded pixels before creating the bitmap.
@@ -132,6 +146,7 @@ const mediaEditor = (() => {
       if (error instanceof DOMException || error instanceof RangeError) throw Error('无法读取图片，请检查格式或文件是否损坏。');
       throw error;
     }
+    session.animated = await animatedImage(file,ext);
     const format = {jpg:'JPEG',jpeg:'JPEG',webp:'WebP'}[ext] || 'PNG';
     const controls = $('editor').querySelector('.bar');
     document.querySelector('main > .bar').prepend(...controls.children);
@@ -140,8 +155,11 @@ const mediaEditor = (() => {
     $('width').required = true;
     function formatNote() {
       const note = document.querySelector('main > p');
-      note.hidden = ext !== 'psd' && $('format').value !== 'PSD';
-      note.textContent = 'PSD 仅支持合成图，图层、蒙版和透明度不会保留，导出 PSD 为白底平面图。';
+      note.hidden = false;
+      note.textContent = ext === 'psd' || $('format').value === 'PSD' ?
+        'PSD 仅支持合成图，图层、蒙版和透明度不会保留，导出 PSD 为白底平面图。' :
+        session.animated ? '动画图片只能另存为静态图，原图会保留。' :
+        '保存会按原格式重新编码，可能丢失相机信息。更改格式请使用「另存为」。';
     }
     $('format').addEventListener('change', formatNote);
     formatNote();
@@ -168,8 +186,8 @@ const mediaEditor = (() => {
     }
   }
 
-  async function save() {
-    if (tool === 'pixel') return saveImage();
+  async function save(format) {
+    if (tool === 'pixel') return saveImage(format);
     if (tool === 'cut') {
       if ($('export').disabled) throw Error('请等当前片段导出完成。');
       say('正在导出选段…');

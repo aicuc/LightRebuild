@@ -1,19 +1,24 @@
 'use strict';
 
-// File handles stay in the top-level window. Only an explicit save action can
-// create a write job, and only the editor that owns that job can supply bytes.
+// The top-level page holds file handles. Only "Save As" may pick a path.
+// Normal Save always uses the opened handle, never a name-based lookup on disk.
 let saveSequence = 0;
 const fileFormat = name => extension(name) === 'jpg' ? 'jpeg' : extension(name);
-const saveShortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘S' : 'Ctrl+S';
+const macShortcuts = /Mac|iPhone|iPad/.test(navigator.platform);
+const saveShortcut = macShortcuts ? '⌘S' : 'Ctrl+S';
+const saveAsShortcut = macShortcuts ? '⌘⇧S' : 'Ctrl+Shift+S';
+const writeAccess = {mode:'readwrite'};
 
 function saveTarget(tab) {
   const file = tab.file, source = file && fileFormat(file.name);
   const format = tab.id === 'pixel' ? tab.imageFormat || source :
     ['txt','md','csv','tsv'].includes(source) ? source : tools[tab.id].types[0];
   const original = file && tab.handles.find(h => h?.name === file.name);
-  const handle = original?.createWritable && format === source && tab.name === file.name &&
-    !['psd','mp4'].includes(format) ? original : null;
-  return {format,handle,original};
+  const compatible = source === 'ppt' ? tab.legacyWrite :
+    tab.id === 'pixel' ? ['jpeg','png','webp'].includes(source) && !tab.animated :
+    source === format && !['play','cut'].includes(tab.id);
+  const handle = original?.createWritable && compatible ? original : null;
+  return {source,format,handle,original};
 }
 
 function saveStatus(tab) {
@@ -25,16 +30,16 @@ function saveStatus(tab) {
 }
 
 function showSaveAction(tab) {
-  const button = $('saveFile');
-  button.hidden = ['cut','play'].includes(tab.id);
-  button.disabled = !tab.ready || !!tab.job;
+  const button = $('saveFile'), copy = $('saveAs'), grant = $('grantWrite');
+  button.hidden = copy.hidden = ['cut','play'].includes(tab.id);
+  button.disabled = copy.disabled = grant.disabled = !tab.ready || !!tab.job;
+  grant.hidden = button.hidden || !tab.needsGrant;
   $('export').classList.toggle('primary',tab.id === 'cut');
   if (button.hidden) return;
   const {handle,format} = saveTarget(tab);
-  const action = handle ? '保存' : '另存为';
-  button.querySelector('span').textContent = action;
-  button.title = handle ? '保存到原位置（' + saveShortcut + '），按住 Shift 点击可另存为' :
-    '另存为 ' + format.toUpperCase() + '（' + saveShortcut + '）';
+  button.title = handle ? '保存到原文件「' + handle.name + '」（' + saveShortcut + '）' :
+    '无法直接写入，请使用「另存为」';
+  copy.title = '另存为 ' + format.toUpperCase() + '（' + saveAsShortcut + '）';
 }
 
 function saveError(tab, error) {
@@ -42,60 +47,77 @@ function saveError(tab, error) {
   if (!job) return;
   send(tab,{type:'writeResult',token:job.token,ok:false});
   tab.job = null;
+  const denied = error.name === 'NotAllowedError' || error.name === 'SecurityError';
+  if (denied && job.direct) tab.needsGrant = true;
   if (tab === session) updateToolbar();
   if (error.name === 'AbortError') return;
-  const message = error.name === 'NotAllowedError' || error.name === 'SecurityError' ?
-    '没有写入权限，请允许访问，或另存为新文件。' : error.name === 'NotFoundError' ?
-    '原文件已移动或删除，请另存为新文件。' : error.message || '保存失败，请另存为新文件。';
+  const message = denied ? (job.direct ?
+    '没有写入权限。点「允许写入」授权并保存，或选择「另存为」。' : '没有写入权限，请另存为其他文件。') :
+    error.name === 'NotFoundError' ? '原文件已移动或删除，请另存为新文件。' :
+    error.message || '保存失败，请另存为新文件。';
   notify('「' + tab.label + '」' + message);
 }
 
-function suggestedName(tab,format,saveAs) {
+function suggestedName(tab,format) {
   const stem = tab.name.replace(/\.(docx?|xlsx?|pptx?|txt|md|csv|tsv|png|jpe?g|webp|psd)$/i,'')
     .replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').trim() || '未命名';
   const ext = format === 'jpeg' && /\.jpg$/i.test(tab.name) ? 'jpg' : format;
-  const copy = tab.file && tab.name === tab.file.name && (saveAs || fileFormat(tab.name) === format);
+  const copy = tab.file && tab.name === tab.file.name && fileFormat(tab.name) === format;
   return stem + (copy ? ' - 副本' : '') + '.' + ext;
 }
 
-// Request access while the click/keystroke still has transient activation.
-// No writes on open, on tab changes, or after a rejected permission prompt.
-async function requestSave(tab, saveAs = false) {
-  if (!tab?.ready || tab.job || tab.id === 'play') return;
-  if (tab.id === 'cut') return send(tab,{type:'save'});
-  const {format,handle,original} = saveTarget(tab);
-  const direct = !saveAs && !!handle;
-  if (!direct && typeof window.showSaveFilePicker !== 'function') {
-    notify('当前环境无法选择保存位置，将下载副本。');
-    return send(tab,{type:'save',format});
+async function chooseDestination(tab,job,original) {
+  const {format} = job;
+  const ext = format === 'jpeg' ? ['.jpg','.jpeg'] : ['.'+format];
+  const options = {suggestedName:suggestedName(tab,format), types:[{description:format.toUpperCase(),
+    accept:{'application/octet-stream':ext}}], excludeAcceptAllOption:true};
+  if (original?.kind === 'file') options.startIn = original;
+  const handle = job.handle = await window.showSaveFilePicker(options);
+  if (fileFormat(handle.name) !== format) throw Error('扩展名不匹配，请保存为 ' + ext.join(' 或 ') + '。');
+  if (original && await handle.isSameEntry?.(original)) throw Error('请选择其他文件名，保留原件。');
+  for (const other of documents) {
+    if (other === tab) continue;
+    const current = other.handles?.find(h => h?.name === other.file?.name);
+    for (const target of [current,other.job?.handle]) {
+      if (target && await handle.isSameEntry?.(target)) throw Error('目标文件已在另一标签中打开，请另选文件名。');
+    }
   }
-  const job = tab.job = {token:++saveSequence,format,direct};
+  job.before = await handle.getFile();
+}
+
+// queryPermission never prompts. An explicit click on the separate grant
+// button is the only action that may ask Chrome for permission to write.
+async function requestSave(tab, saveAs = false, grant = false) {
+  if (!tab?.ready || tab.job || tab.id === 'play') return;
+  if (tab.id === 'cut') {
+    if (saveAs) return send(tab,{type:'save'});
+    return notify('剪辑不会覆盖原视频，请点「导出片段」。');
+  }
+  const {source,format,handle,original} = saveTarget(tab);
+  if (!saveAs && !handle) {
+    const reason = tab.animated ? '保存会丢失动画' : !tab.file ? '新文件还没有保存位置' :
+      !original?.createWritable ? '未取得原文件的写入位置' : '当前格式无法安全写回';
+    return notify(reason + '，请点「另存为」保存为 ' + format.toUpperCase() + '。');
+  }
+  if (saveAs && typeof window.showSaveFilePicker !== 'function') {
+    notify('当前环境无法选择保存位置，将下载副本。');
+    return send(tab,{type:'save',format,copyOnly:!!handle});
+  }
+  const job = tab.job = {token:++saveSequence,format:saveAs ? format : source,direct:!saveAs};
   updateToolbar();
   try {
-    if (direct) {
-      if (handle.requestPermission && await handle.requestPermission({mode:'readwrite'}) !== 'granted') {
-        throw new DOMException('未获写入权限','NotAllowedError');
-      }
+    if (saveAs) {
+      await chooseDestination(tab,job,original);
+    } else {
+      const permission = grant ? await handle.requestPermission(writeAccess) :
+        handle.queryPermission ? await handle.queryPermission(writeAccess) :
+        handle.requestPermission ? 'prompt' : 'granted';
+      if (permission !== 'granted') throw new DOMException('未获写入权限','NotAllowedError');
+      tab.needsGrant = false;
       job.handle = handle;
       job.before = tab.file;
-    } else {
-      const name = suggestedName(tab,format,saveAs);
-      const ext = format === 'jpeg' ? ['.jpg','.jpeg'] : ['.'+format];
-      const options = {suggestedName:name, types:[{description:format.toUpperCase(),
-        accept:{'application/octet-stream':ext}}], excludeAcceptAllOption:true};
-      if (original?.kind === 'file') options.startIn = original;
-      job.handle = await window.showSaveFilePicker(options);
-      if (fileFormat(job.handle.name) !== format) throw Error('扩展名不匹配，请保存为 ' + ext.join(' 或 ') + '。');
-      const same = original && await job.handle.isSameEntry?.(original);
-      if (same && !handle) throw Error('请另选文件名，保留原件。');
-      for (const other of documents) {
-        if (other === tab) continue;
-        const target = other.job?.handle || other.handles?.find(h => h?.name === other.file?.name);
-        if (target && await job.handle.isSameEntry?.(target)) throw Error('目标文件已在另一标签中打开，请另选文件名。');
-      }
-      job.before = same ? tab.file : await job.handle.getFile();
     }
-    send(tab,{type:'prepareWrite',token:job.token,format,direct});
+    send(tab,{type:'prepareWrite',token:job.token,format:job.format,direct:job.direct});
   } catch (error) { saveError(tab,error); }
 }
 
@@ -108,20 +130,18 @@ async function writeResult(tab,data) {
   async function checkVersion() {
     const current = await handle.getFile();
     if (current.size !== before.size || current.lastModified !== before.lastModified) {
-      throw Error('文件已被其他程序修改，未覆盖。请用 Shift+' + saveShortcut + ' 另存为。');
+      throw Error('文件已被其他程序修改，未覆盖。请用「另存为」保存修改。');
     }
   }
   try {
     if (job.direct && data.unchanged) {
       await checkVersion();
-      send(tab,{type:'writeResult',token:job.token,ok:true,name:before.name});
+      send(tab,{type:'writeResult',token:job.token,ok:true,name:tab.name});
       return;
     }
     if (data.error || !(data.blob instanceof Blob)) throw Error(data.error || '无法生成文件。');
-    if (data.warning && before.size && !confirm('保存「'+handle.name+'」会覆盖原文件。'+data.warning+
-        '\n确定继续覆盖吗？取消后可用“导出副本”保留原文件。')) {
-      throw new DOMException('已取消','AbortError');
-    }
+    if (data.warning && job.direct) throw Error(data.warning + '原文件未改动，请使用「另存为」。');
+    job.note = data.warning || data.note;
     await checkVersion();
     writer = await handle.createWritable({mode:'exclusive'});
     await writer.write(data.blob);
@@ -134,10 +154,14 @@ async function writeResult(tab,data) {
     tab.files = [fresh];
     tab.handles = [handle];
     tab.mode = 'file';
-    tab.initialName = tab.name = fresh.name;
+    tab.needsGrant = false;
+    if (!job.direct) {
+      tab.initialName = tab.name = fresh.name;
+      tab.animated = false;
+    }
     tab.lastFile = null;
     rememberCurrent(tab);
-    send(tab,{type:'writeResult',token:job.token,ok:true,name:fresh.name});
+    send(tab,{type:'writeResult',token:job.token,ok:true,name:tab.name});
     // The editor acknowledges the snapshot. Later edits remain dirty.
   } catch (error) {
     if (writer) { try { await writer.abort(); } catch { /* The stream may already be closed. */ } }

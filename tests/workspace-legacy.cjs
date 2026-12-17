@@ -27,6 +27,28 @@ const fixture = action => execFileSync(process.env.PYTHON || 'python3',['tests/l
     await download.saveAs(path.join(dir,'out.'+ext));
   }
   try {
+    await page.addInitScript(() => {
+      if (window !== top) return;
+      window.pickers = 0;
+      window.showSaveFilePicker = () => { pickers++; throw Error('unexpected picker'); };
+      Object.defineProperty(window,'launchQueue',{value:{setConsumer(consume) {
+        window.launchPpt = bytes => {
+          const name = 'editable.ppt';
+          window.original = new File([bytes],name);
+          window.writes = 0;
+          consume({files:[{name,kind:'file',getFile:async () => original,
+            async queryPermission() { return 'granted'; },
+            async createWritable() {
+              let output;
+              return {
+                async write(blob) { output = blob; },
+                async close() { window.original = new File([output],name); writes++; }
+              };
+            }
+          }]});
+        };
+      }}});
+    });
     await page.goto(new URL('workspace/index.html',base).href);
     const files = ['sample.xls','sample.ppt'].map(name=>path.join(dir,name));
     const originals = files.map(file=>fs.readFileSync(file));
@@ -64,6 +86,37 @@ const fixture = action => execFileSync(process.env.PYTHON || 'python3',['tests/l
       await page.locator('#toast').filter({hasText:/损坏|不支持|不受支持|无法/}).waitFor();
       assert.equal(await page.locator('.file-tab').count(),2);
     }
+    // Native .ppt writes are limited to safe edits. Verify both the actual
+    // file and a LibreOffice conversion instead of trusting the status text.
+    const prompts = [];
+    page.on('dialog',d => { prompts.push(d.message()); return d.dismiss(); });
+    await page.evaluate(data => window.launchPpt(data),new Uint8Array(originals[1]));
+    await select('editable.ppt');
+    const readBack = async () => Buffer.from(await page.evaluate(async () => new Uint8Array(await original.arrayBuffer())));
+    await editor.locator('.slide-thumb').last().click();
+    assert.equal(await runs.last().innerText(),'谢谢观看');
+    await runs.last().fill('谢谢观看测试姓名');
+    await runs.last().press('Control+s');
+    await page.locator('#state').filter({hasText:'已保存'}).waitFor();
+    assert.equal(await page.inputValue('#name'),'editable.ppt');
+    const result = await readBack();
+    assert.equal(result.subarray(0,8).toString('hex'),'d0cf11e0a1b11ae1');
+    fs.writeFileSync(path.join(dir,'edited.ppt'),result);
+    await editor.locator('#undo').click();
+    await page.waitForSelector('.file-tab.active.dirty');
+    await page.click('#saveFile');
+    await page.waitForFunction(() => writes === 2);
+    await page.locator('#state').filter({hasText:'已保存'}).waitFor();
+    assert.deepEqual(await readBack(),originals[1]);
+    await runs.last().fill('');
+    await page.click('#saveFile');
+    await page.locator('#toast').filter({hasText:'另存为 PPTX'}).waitFor();
+    assert.equal(await page.evaluate(() => writes),2);
+    assert.equal(await page.evaluate(() => pickers),0);
+    assert.deepEqual(await readBack(),originals[1]);
+    assert.deepEqual(prompts,[]);
+    await page.waitForSelector('.file-tab.active.dirty');
+    fixture('check-ppt');
     assert.deepEqual(errors,[]);
     console.log('PASS mixed legacy Office tabs, editing, export, intact originals and invalid inputs');
   } catch (e) {

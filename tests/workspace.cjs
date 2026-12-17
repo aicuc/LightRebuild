@@ -35,7 +35,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'light-workspace-'));
   async function save(file, shortcut = false) {
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      shortcut ? page.keyboard.press('ControlOrMeta+s') : page.click('#export')
+      shortcut ? page.keyboard.press('ControlOrMeta+Shift+s') : page.click('#export')
     ]);
     assert.equal(path.extname(download.suggestedFilename()), path.extname(file));
     await download.saveAs(file);
@@ -66,7 +66,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'light-workspace-'));
     // Simulate a launch from Finder. No system defaults or user files are touched.
     await page.addInitScript(() => {
       if (window !== top) return;
-      // Without a native save dialog, the shortcut must still deliver a copy.
+      // Without a native save dialog, only Save As may download a copy.
       Object.defineProperty(window,'showSaveFilePicker',{value:undefined});
       Object.defineProperty(window, 'launchQueue', {value: {
         setConsumer(consume) {
@@ -84,6 +84,14 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'light-workspace-'));
     assert.equal(await paper.textContent(), '');
     await paper.fill('保留尚未导出的内容');
     await page.locator('#state').filter({hasText:'未保存'}).waitFor();
+    const downloads = [];
+    const recordDownload = d => downloads.push(d.suggestedFilename());
+    page.on('download', recordDownload);
+    await paper.press('ControlOrMeta+s');
+    await page.locator('#toast').filter({hasText:'另存为'}).waitFor();
+    await page.locator('#state').filter({hasText:'未保存'}).waitFor();
+    assert.deepEqual(downloads, []);
+    page.off('download', recordDownload);
     // Going home suspends the editor. Only closing the tab discards changes.
     await page.click('#back');
     await page.waitForSelector('#open');

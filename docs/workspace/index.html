@@ -123,10 +123,12 @@
   <div id="work" hidden>
     <header class="editbar">
       <svg id="fileIcon" class="paper"></svg>
-      <input id="name" maxlength="150" aria-label="文件名" title="修改导出文件名" autocomplete="off" spellcheck="false">
+      <input id="name" maxlength="150" aria-label="文件名" title="更改另存为或导出时的文件名" autocomplete="off" spellcheck="false">
       <span id="state" role="status"></span>
       <button id="switchTool" hidden></button>
+      <button id="grantWrite" hidden title="向 Chrome 请求原文件写入权限并保存">允许写入</button>
       <button id="export" disabled><svg class="icon"><use href="#download"/></svg><span>导出副本</span></button>
+      <button id="saveAs" disabled><span>另存为</span></button>
       <button id="saveFile" class="primary" disabled><svg class="icon"><use href="#saveIcon"/></svg><span>保存</span></button>
     </header>
     <div id="surface"></div>
@@ -148,12 +150,12 @@
     <div id="tips">
       <p>可以一次拖入多种文件，每个文件会在独立标签中打开。点标签栏的「＋」新建工作台标签，在里面新建、打开或拖入文件。按住 Shift 点「＋」可另开一个工作台窗口。点左侧「工作台」返回首页，按 ⌘ O 或 Ctrl O 直接选文件。选择「播放视频」可多选创建播放列表，或将视频和字幕一起拖入。</p>
       <p><strong>撤销和重做</strong>　每个标签都有独立的编辑记录。按 ⌘Z 或 Ctrl+Z 撤销，加按 Shift 重做，也可用 Ctrl+Y。</p>
-      <p><strong>保存</strong>　橙色圆点表示有修改未保存。按 ⌘S 或 Ctrl+S 保存当前文件，首次写入时请允许 Chrome 访问。按住 Shift 再保存可另存为。新建、改名或无法直接写回的文件会先让你选择位置。不支持选择位置时会下载副本。</p>
-      <p>「导出副本」会保留原件。如果保存 DOCX 或 XLSX 需要简化内容，覆盖前会提示确认。图片保存会重新编码，可能丢失动画和元数据。PSD 需另存，视频剪辑只导出片段。</p>
+      <p><strong>保存</strong>　橙色圆点表示有修改未保存。按 ⌘S 或 Ctrl+S 直接保存到原文件。更改顶部名称只影响另存和导出。若 Chrome 尚未授权，点「允许写入」完成授权并保存。</p>
+      <p>「另存为」（⌘⇧S 或 Ctrl+Shift+S）可以选位置，新建文件第一次请用它。之后按保存即可写回该位置。若改动可能破坏原文件，将停止写入并提示另存。图片保存会重新编码，可能丢失元数据。动画图片和 PSD 需另存，视频剪辑只导出片段。</p>
       <dl>
         <dt>轻写 · DOC、DOCX、TXT、MD</dt><dd>可编辑段落、标题和基本文字格式。表格显示为段落。保存 DOCX 时会尝试保留原图、批注和页眉。Markdown 按纯文本打开。旧版 Word 97–2003 DOC 仅提取正文，可能包含隐藏文字或修订。</dd>
         <dt>轻表 · XLS、XLSX、CSV、TSV</dt><dd>每张表最多 2,000 行、26 列。支持基础公式，日期可能显示为数字。保存 XLSX 时会尝试保留图表、合并区域和样式。</dd>
-        <dt>轻演 · PPT、PPTX</dt><dd>可预览、改字和放映。旧版 PPT 尽量还原文字和图片，部分对象、动画和备注不保留。复杂版式和字体可能有差异。新建演示时，用单独一行的 --- 分页。</dd>
+        <dt>轻演 · PPT、PPTX</dt><dd>可预览、改字和放映。旧版 PPT 的部分普通文本框支持原格式保存。另存为 PPTX 时可能丢失部分对象、动画和备注。复杂版式和字体可能有差异。新建演示时，用单独一行的 --- 分页。</dd>
         <dt>轻图 · PNG、JPG、JPEG、WebP、PSD</dt><dd>支持裁剪、旋转、调亮和缩小。PSD 只读取合成图，导出 PSD 时不保留图层、蒙版和透明度。</dd>
         <dt>轻剪 · MP4</dt><dd>选择片段并导出，支持常规 H.264 视频和 AAC 音轨。实际起点会受关键帧影响，文件可能留有选区外的数据。</dd>
         <dt>轻播 · MP4、WebM、MOV、M4V、MKV、OGV</dt><dd>支持连续播放和 SRT、VTT 字幕，解码能力取决于浏览器。播放 MP4 时，点击顶部的「剪辑视频」即可截取片段。</dd>

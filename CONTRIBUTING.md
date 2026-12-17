@@ -39,7 +39,7 @@ NODE_PATH="$deps/node_modules" node tests/media.cjs
 
 ## 修改工作台
 
-网页外壳和文件分派位于 `src/workspace/`。独立工具生成完成后，`scripts/editors.py` 从六个单文件中提取界面和脚本，替换共用外壳，以适配离线网页及扩展的脚本安全策略。原版式演示的渲染与编辑位于 `src/workspace/layout.js` 和 `layout.css`，媒体工具的接入逻辑位于 `media.js`。用 `src/office.js` 读写原始 ZIP 条目。`save.js` 管理工作台的文件授权和写入，`preserve.js` 更新 DOCX 和 XLSX 的原始内容。`office-history.js` 和 `media-history.js` 按标签管理撤销、重做与已保存状态。旧版 Office 通过 `src/workspace/compound.js` 读取复合文档，再交给 `doc.js`、`xls.js` 和 `ppt.js` 解析。PWA 清单的扩展名、首页文件选择器和脚本路由应保持一致。
+网页外壳和文件分派位于 `src/workspace/`。独立工具生成完成后，`scripts/editors.py` 从六个单文件中提取界面和脚本，替换共用外壳，以适配离线网页及扩展的脚本安全策略。原版式演示的渲染与编辑位于 `src/workspace/layout.js` 和 `layout.css`，媒体工具的接入逻辑位于 `media.js`。用 `src/office.js` 读写原始 ZIP 条目。`save.js` 管理工作台的文件授权和写入，`preserve.js` 更新 DOCX 和 XLSX 的原始内容。`office-history.js` 和 `media-history.js` 按标签管理撤销、重做与已保存状态。旧版 Office 通过 `src/workspace/compound.js` 读取复合文档，再交给 `doc.js`、`xls.js` 和 `ppt.js` 解析。`ppt-save.js` 负责更新旧版演示的文本与引用，写入前会重新解析并比对文本。PWA 清单的扩展名、首页文件选择器和脚本路由应保持一致。
 
 `python3 scripts/build.py` 同时生成 `docs/workspace/`、`dist/LightRebuild-Chrome/` 和 `dist/LightRebuild-Chrome.zip`。运行 `python3 scripts/package-web.py --pages` 刷新 `docs/downloads/` 的网页和扩展下载包，CI 会对照构建内容核验。运行下列离线检查及交互回归，测试时使用合成文件。第二条浏览器测试前请在另一个终端按 README 启动本机服务。
 
@@ -57,7 +57,7 @@ BASE=http://127.0.0.1:4286/ PYTHON="$deps/venv/bin/python" NODE_PATH="$deps/node
 NODE_PATH="$deps/node_modules" node tests/extension.cjs
 ```
 
-有 LibreOffice 和格式测试的 Python 环境时，可额外验证旧版 Office。以下测试仅用 LibreOffice 生成临时样本，浏览器离线完成导入、编辑和导出。若 `soffice` 不在搜索路径，请设置 `SOFFICE` 指向可执行文件。
+有 LibreOffice 和格式测试的 Python 环境时，可额外验证旧版 Office。以下测试用 LibreOffice 生成临时样本并独立回读修改后的 PPT，浏览器离线完成导入、编辑和导出。若 `soffice` 不在搜索路径，请设置 `SOFFICE` 指向可执行文件。
 
 ```sh
 PYTHON="$deps/venv/bin/python" NODE_PATH="$deps/node_modules" node tests/workspace-legacy.cjs

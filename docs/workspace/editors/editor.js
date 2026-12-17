@@ -98,7 +98,7 @@ async function readTextFormat(file) {
 
 function plainOutput(ext) {
   const {bom,eol,trailing} = session.textFormat;
-  let text, type, warning;
+  let text, type, note;
   if (tool === 'grid') {
     const sep = ext === 'tsv' ? '\t' : ',';
     const quote = v => {
@@ -110,9 +110,9 @@ function plainOutput(ext) {
   } else {
     text = paper.innerText.replace(/\r\n?|\n/g,eol);
     type = 'text/plain';
-    if (paper.querySelector('b,i,u,strong,em,h1,h2,li,span[style]')) warning = '纯文本只能保存文字，无法保留排版。';
+    if (paper.querySelector('b,i,u,strong,em,h1,h2,li,span[style]')) note = '纯文本只保存文字，不保留排版。';
   }
-  return {blob:new Blob([bom,text],{type:type+';charset=utf-8'}),ext,warning};
+  return {blob:new Blob([bom,text],{type:type+';charset=utf-8'}),ext,note};
 }
 
 async function generateOutput(format) {
@@ -121,12 +121,17 @@ async function generateOutput(format) {
   let result;
   session.capturing = true;
   try {
-    if (isMedia) await mediaEditor.save();
+    if (isMedia) await mediaEditor.save(format);
     else $(extension).onclick();
     result = session.output;
   } finally {
     session.capturing = false;
     session.output = null;
+  }
+  if (format === 'ppt' && result?.ext === 'pptx' && session.buildLegacy) {
+    const blob = await session.buildLegacy(result.blob);
+    if (!blob) throw Error('此修改无法安全写回旧版 PPT，原件未改动。请另存为 PPTX。');
+    return {blob,ext:format};
   }
   if (!result || (format && result.ext !== format)) throw Error('文件格式已改变，请重新保存。');
   if (session.buildOriginal) {
@@ -134,7 +139,9 @@ async function generateOutput(format) {
     if (patched) result.blob = patched;
     else result.warning = '当前修改需要重新生成文件，图片、样式、表格或复杂公式等内容可能丢失。';
   }
-  if (tool === 'pixel') result.warning = '图片会重新编码，动画、图层和相机信息等可能丢失。';
+  if (tool === 'pixel' && format && format !== $('format').value.toLowerCase()) {
+    result.note = '已保持原图格式，转换格式请使用「另存为」。';
+  }
   return result;
 }
 
@@ -150,9 +157,9 @@ async function saveEditor({token,format,direct,copyOnly}) {
       send('prepared',{token,unchanged:true});
       return;
     }
-    const {blob,ext,warning} = await generateOutput(format);
+    const {blob,ext,warning,note} = await generateOutput(format);
     if (token) {
-      send('prepared',{token,blob,warning});
+      send('prepared',{token,blob,warning,note});
       return;
     }
     const stem = session.name.replace(/\.(docx?|xlsx?|pptx?|txt|md|csv|tsv|html|png|jpe?g|webp|psd|mp4)$/i, '')
@@ -190,7 +197,7 @@ async function openEditor({mode, file, files, name}) {
     if (mode === 'file') {
       // A disk-backed File can become unreadable after the first overwrite.
       // Keep an immutable source package for later edits and undo.
-      if (/\.(docx|xlsx|pptx)$/i.test(file.name)) {
+      if (/\.(docx|xlsx|pptx?)$/i.test(file.name)) {
         if (file.size > 64*2**20) throw Error('请使用 64 MiB 以内的 Office 文件。');
         file = new File([await file.arrayBuffer()],file.name,{type:file.type,lastModified:file.lastModified});
       } else if (/\.(txt|md|csv|tsv)$/i.test(file.name)) {
@@ -248,7 +255,8 @@ async function openEditor({mode, file, files, name}) {
     const imageFormat = () => $('format').value.toLowerCase();
     if (tool === 'pixel') $('format').addEventListener('change', () => send('imageFormat',{imageFormat:imageFormat()}));
     session.ready = true;
-    send('opened',{imageFormat:tool === 'pixel' ? imageFormat() : undefined});
+    send('opened',{imageFormat:tool === 'pixel' ? imageFormat() : undefined,
+      legacyWrite:!!session.buildLegacy,animated:!!session.animated});
     if (tool === 'play') mediaEditor.current();
     if (mode === 'blank' && session.active) {
       const field = $('paper') || $('outline') || document.querySelector('.cell');
@@ -283,7 +291,7 @@ addEventListener('DOMContentLoaded', () => {
   addEventListener('keydown', e => {
     if (!(e.metaKey || e.ctrlKey) || e.altKey || e.isComposing) return;
     const key = e.key.toLowerCase();
-    if (key !== 'o' && (!session.step || !['s','z','y'].includes(key))) return;
+    if (!['s','o'].includes(key) && (!session.step || !['z','y'].includes(key))) return;
     e.preventDefault();
     if (key === 'z' || key === 'y') session.step(key === 'y' || e.shiftKey);
     else if (!e.repeat && key === 'o') send('chooseFiles');
