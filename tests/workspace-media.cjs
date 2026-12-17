@@ -1,3 +1,4 @@
+const exportFile = require('./export-menu.cjs');
 // Run after scripts/build.py. BASE, if set, is the URL of the docs/ directory.
 const {chromium} = require('playwright-core');
 const assert = require('node:assert/strict');
@@ -53,7 +54,7 @@ fs.writeFileSync(subtitle, '1\n00:00:00,100 --> 00:00:04,000\n海岸字幕\n');
   }
 
   async function save(name) {
-    const [download] = await Promise.all([page.waitForEvent('download'), page.click('#export')]);
+    const [download] = await Promise.all([page.waitForEvent('download'), exportFile(page,path.extname(name).slice(1))]);
     assert.equal(download.suggestedFilename(), name);
     await download.saveAs(file(name));
     await page.locator('#state').filter({hasText:'已请求下载'}).waitFor();
@@ -72,10 +73,9 @@ fs.writeFileSync(subtitle, '1\n00:00:00,100 --> 00:00:04,000\n海岸字幕\n');
     assert(await editor.locator('#undo').isDisabled());
     await editor.locator('#redo').click();
     assert.equal(await editor.locator('#width').inputValue(),'180');
-    await editor.locator('#format').selectOption('PSD');
     const psd = await save('照片 - 副本.psd');
     await editor.locator('#undo').click();
-    assert.equal(await editor.locator('#format').inputValue(),'PNG');
+    assert.match(await editor.locator('#info').textContent(), /320 × 180/);
     await page.locator('.file-tab.dirty').waitFor();
     await editor.locator('#redo').click();
     await page.locator('.file-tab.dirty').waitFor({state:'detached'});
@@ -90,7 +90,7 @@ fs.writeFileSync(subtitle, '1\n00:00:00,100 --> 00:00:04,000\n海岸字幕\n');
     await ready('play');
     await pause();
     assert.equal(await page.inputValue('#name'),'海岸.MP4');
-    assert(await page.isHidden('#export'));
+    assert(await editor.locator('#exportButton').isHidden());
     assert.equal(await editor.locator('#list li').count(),2);
     await editor.locator('#status').filter({hasText:'字幕已加载'}).waitFor();
     const cue = await editor.locator('#video').evaluate(v => v.textTracks[0].cues[0].text);

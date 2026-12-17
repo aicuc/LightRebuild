@@ -1,3 +1,4 @@
+const exportFile = require('./export-menu.cjs');
 // Run after scripts/build.py using playwright-core and its matching full Chromium.
 const {chromium} = require('playwright-core');
 const assert = require('node:assert/strict');
@@ -32,7 +33,7 @@ const path = require('node:path');
     await page.waitForURL(new URL('index.html', worker.url()).href);
     for (const [tool, ext] of [['write','docx'], ['grid','xlsx'], ['slides','pptx']]) {
       await page.click('[data-example=' + tool + ']');
-      await page.waitForSelector('#export:enabled');
+      await page.waitForSelector('#saveFile:enabled');
       if (tool === 'write') {
         const text = '重新点击扩展图标时保留未导出的文字';
         const paper = page.frameLocator('#editor').locator('#paper');
@@ -48,7 +49,7 @@ const path = require('node:path');
         assert.equal(await paper.innerText(), text);
         await other.close();
       }
-      const [download] = await Promise.all([page.waitForEvent('download'), page.click('#export')]);
+      const [download] = await Promise.all([page.waitForEvent('download'), exportFile(page)]);
       assert.equal(path.extname(download.suggestedFilename()), '.' + ext);
       assert.equal(await download.failure(), null);
       await page.click('#back');
@@ -58,11 +59,11 @@ const path = require('node:path');
       const doc = execFileSync('textutil',['-convert','doc','-format','txt','-stdin','-stdout'],
         {input: '扩展离线打开旧版中文文档'});
       await page.setInputFiles('#pick', {name:'中文测试.doc', mimeType:'application/msword', buffer:doc});
-      await page.waitForSelector('#export:enabled');
+      await page.waitForSelector('#saveFile:enabled');
       const paper = page.frameLocator('#editor').locator('#paper');
       assert.match(await paper.innerText(), /扩展离线打开旧版中文文档/);
       await paper.fill('扩展离线修改文档');
-      const [download] = await Promise.all([page.waitForEvent('download'),page.click('#export')]);
+      const [download] = await Promise.all([page.waitForEvent('download'),exportFile(page)]);
       assert.equal(download.suggestedFilename(), '中文测试 - 副本.docx');
       assert.equal(await download.failure(), null);
     }

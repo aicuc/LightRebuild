@@ -1,3 +1,4 @@
+const exportFile = require('./export-menu.cjs');
 // Run on localhost in a temporary Chrome profile. Real writable streams live
 // in that profile's private filesystem. No files on the desktop are opened.
 const {chromium} = require('playwright-core');
@@ -73,7 +74,7 @@ const base = process.env.BASE || 'http://127.0.0.1:4286/';
     assert.equal(await read('notes.txt'),'第一版');
     assert.equal(await page.evaluate(() => writeRequests),0);
     await paper.fill('第二版');
-    await Promise.all([page.waitForEvent('download'),page.click('#export')]);
+    await Promise.all([page.waitForEvent('download'),exportFile(page)]);
     await state('未保存');
     assert.equal(await read('notes.txt'),'第一版');
     // Neither Save nor its keyboard shortcuts may open a permission dialog.
@@ -231,6 +232,19 @@ const base = process.env.BASE || 'http://127.0.0.1:4286/';
       return [image.width,image.height];
     }),[18,32]);
 
+    // Exporting a different format must not retarget Save. Only Save As
+    // switches to another file, including a different image extension.
+    const [imageExport] = await Promise.all([page.waitForEvent('download'),exportFile(page,'webp')]);
+    assert.equal(imageExport.suggestedFilename(),'旋转 - 副本.webp');
+    assert.equal(await page.inputValue('#name'),'旋转.png');
+    await page.evaluate(()=>{ window.saveName='新图片.jpg'; });
+    await page.click('#saveAs');
+    await current('新图片.jpg');
+    await state('已保存');
+    assert.deepEqual(await page.evaluate(async()=>Array.from(new Uint8Array(
+      await (await (await disk('新图片.jpg')).getFile()).slice(0,2).arrayBuffer()))),[255,216]);
+    await page.evaluate(()=>{ delete window.saveName; });
+
     // A plain File has a name but no original write handle. A regular save
     // must never trigger the picker, download a copy or discard its changes.
     await page.setInputFiles('#pick',{name:'只读.txt',mimeType:'text/plain',buffer:Buffer.from('只读内容')});
@@ -240,10 +254,10 @@ const base = process.env.BASE || 'http://127.0.0.1:4286/';
     await toast('另存为');
     await state('未保存');
     assert.equal(await paper.innerText(),'继续编辑');
-    assert.equal(await page.evaluate(() => pickers.length),5);
+    assert.equal(await page.evaluate(() => pickers.length),6);
     assert.equal(await page.evaluate(() => writeRequests),2);
     assert.deepEqual(errors,[]);
-    assert.deepEqual(downloads,['notes - 副本.docx']);
+    assert.deepEqual(downloads,['notes - 副本.docx','旋转 - 副本.webp']);
     assert.deepEqual(prompts,[]);
     console.log('PASS: silent save, explicit permission and Save As, abort, concurrent edits, external conflict, CSV/TSV, DOCX/PPTX reopen');
   } catch (error) {

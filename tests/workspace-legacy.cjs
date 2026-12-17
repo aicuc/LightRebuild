@@ -1,3 +1,4 @@
+const exportFile = require('./export-menu.cjs');
 // Optional integration test using LibreOffice only as an independent fixture writer.
 const {chromium} = require('playwright-core');
 const {execFileSync} = require('node:child_process');
@@ -21,8 +22,7 @@ const fixture = action => execFileSync(process.env.PYTHON || 'python3',['tests/l
     await page.waitForSelector('#name:enabled');
   };
   async function save(ext) {
-    assert.equal(await page.innerText('#export span'),'导出 '+ext.toUpperCase()+' 副本');
-    const [download] = await Promise.all([page.waitForEvent('download'),page.click('#export')]);
+    const [download] = await Promise.all([page.waitForEvent('download'),exportFile(page,ext)]);
     assert.equal(download.suggestedFilename(),'sample - 副本.'+ext);
     await download.saveAs(path.join(dir,'out.'+ext));
   }

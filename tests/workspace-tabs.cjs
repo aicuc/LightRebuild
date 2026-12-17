@@ -1,3 +1,4 @@
+const exportFile = require('./export-menu.cjs');
 // Run after scripts/build.py. BASE can be the URL of docs/ or an extracted site.
 const {chromium} = require('playwright-core');
 const assert = require('node:assert/strict');
@@ -46,7 +47,7 @@ const fixture = (name, text) => ({name, mimeType:'text/plain', buffer:Buffer.fro
     assert.equal(await page.locator('#editor').count(),1);
   }
   async function save(expected) {
-    const [download] = await Promise.all([page.waitForEvent('download'),page.click('#export')]);
+    const [download] = await Promise.all([page.waitForEvent('download'),exportFile(page)]);
     assert.equal(download.suggestedFilename(),expected);
     const file = path.join(dir,expected);
     await download.saveAs(file);

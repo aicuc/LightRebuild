@@ -139,12 +139,12 @@ footer .icon{width:16px;height:16px}
 #switchTool[data-next=cut]{background:#fcecf2;color:#ac355f}
 #switchTool[data-next=cut]:hover{background:#fae0e9}
 #state{margin-left:auto;color:var(--hint);font-size:13px;white-space:nowrap}
-#export,#saveAs,#saveFile,#grantWrite{font-size:14px;padding:7px 15px;flex:none;border-radius:8px;gap:7px}
-#export svg,#saveFile svg{width:17px;height:17px}
+#saveAs,#saveFile,#grantWrite{font-size:14px;padding:7px 15px;flex:none;border-radius:8px;gap:7px}
+#saveFile svg{width:17px;height:17px}
 #grantWrite{background:#fff4e7;color:#994118;font-weight:600}
 #grantWrite:hover{background:#ffe8cf}
-#saveAs,#export:not(.primary){color:#50585e;border:1px solid #dce0e4;background:#fff}
-#saveAs:hover,#export:not(.primary):hover{background:#f5f6f7}
+#saveAs{color:#50585e;border:1px solid #dce0e4;background:#fff}
+#saveAs:hover{background:#f5f6f7}
 #surface{min-height:0;flex:1;position:relative}
 #surface iframe{position:absolute;inset:0;display:block;width:100%;height:100%;border:none}
 #surface iframe:not(#editor){visibility:hidden;pointer-events:none}
@@ -187,19 +187,14 @@ dialog .primary{margin-top:20px;font-size:14px;padding:10px 16px}
   .editbar{gap:9px;min-height:57px;padding:8px 14px}
   #state,.editbar .paper{display:none}
   #switchTool{min-height:35px}
-  #switchTool,#export,#saveAs,#saveFile,#grantWrite{padding:8px 11px;font-size:13px}#name{font-size:15px;flex:1;margin:0}
+  #switchTool,#saveAs,#saveFile,#grantWrite{padding:8px 11px;font-size:13px}#name{font-size:15px;flex:1;margin:0}
   footer{padding:27px 0}dialog{padding:24px}
 }
-@media(max-width:720px){
-  #export:not(.primary){padding:8px}
-  #export:not(.primary) span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-}
 @media(max-width:490px){
-  #export.primary .icon,#saveFile .icon{display:none}
+  #saveFile .icon{display:none}
   #grantWrite{padding:8px 5px}
-  #grantWrite:not([hidden]) + #export{display:none}
   .editbar{gap:6px;padding-inline:9px}
-  #switchTool,#export,#saveAs,#saveFile,#grantWrite{padding:8px}
+  #switchTool,#saveAs,#saveFile,#grantWrite{padding:8px}
   .hero{padding:26px 20px 25px}.art{right:-1%;top:13%;width:51%}
   .hero p{max-width:57%;line-height:1.65;font-size:12px;margin:8px 0 17px}
   h1{font-size:clamp(22px,6vw,26px)}.top{gap:9px}.install span{display:none}.install{border:0;padding:7px}

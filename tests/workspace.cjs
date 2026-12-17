@@ -1,3 +1,4 @@
+const exportFile = require('./export-menu.cjs');
 // Run after scripts/build.py. Set BASE to the URL of docs/ to test the offline PWA too.
 const {chromium} = require('playwright-core');
 const assert = require('node:assert/strict');
@@ -22,7 +23,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'light-workspace-'));
   const editor = page.frameLocator('#editor');
   const paper = editor.locator('#paper'), outline = editor.locator('#outline');
   const cell = ref => editor.locator('[aria-label="' + ref + '"]');
-  const ready = () => page.waitForSelector('#export:enabled');
+  const ready = () => page.waitForSelector('#saveFile:enabled');
   async function start(id, mode = 'new') {
     await page.click('[data-' + mode + '=' + id + ']');
     await ready();
@@ -35,7 +36,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'light-workspace-'));
   async function save(file, shortcut = false) {
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      shortcut ? page.keyboard.press('ControlOrMeta+Shift+s') : page.click('#export')
+      shortcut ? page.keyboard.press('ControlOrMeta+Shift+s') : exportFile(page)
     ]);
     assert.equal(path.extname(download.suggestedFilename()), path.extname(file));
     await download.saveAs(file);

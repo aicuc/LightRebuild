@@ -30,6 +30,7 @@ const replaceOK = () => !dirty || confirm('当前编辑尚未保存，确定替�
 function setActive(active) {
   session.active = active;
   if (active) return;
+  session.closeExport?.();
   // A file launch can switch tabs without first focusing the parent toolbar.
   // Commit a formula or cell as we would when the user clicks away.
   if (tool === 'grid') document.activeElement?.blur();
@@ -143,9 +144,6 @@ async function generateOutput(format) {
     const patched = await session.buildOriginal(result.blob);
     if (patched) result.blob = patched;
     else result.warning = '当前修改需要重新生成文件，图片、样式、表格或复杂公式等内容可能丢失。';
-  }
-  if (tool === 'pixel' && format && format !== $('format').value.toLowerCase()) {
-    result.note = '已保持原图格式，转换格式请使用「另存为」。';
   }
   return result;
 }
@@ -266,7 +264,7 @@ async function openEditor({mode, file, files, name}) {
       session.diskVersion = session.step.snapshot();
     }
     const imageFormat = () => $('format').value.toLowerCase();
-    if (tool === 'pixel') $('format').addEventListener('change', () => send('imageFormat',{imageFormat:imageFormat()}));
+    if (tool !== 'play') installExports();
     session.ready = true;
     send('opened',{imageFormat:tool === 'pixel' ? imageFormat() : undefined,
       legacyWrite:!!session.buildLegacy,animated:!!session.animated});
@@ -284,23 +282,7 @@ async function openEditor({mode, file, files, name}) {
 }
 
 addEventListener('DOMContentLoaded', () => {
-  if (tool === 'write') {
-    $('html').textContent = '导出 HTML';
-    $('txt').textContent = '导出 TXT';
-  }
-  // Secondary exports (HTML, CSV, outline) do not save the working document.
-  const secondary = tool === 'write' ? 'html' : ['slides','grid'].includes(tool) ? 'save' : null;
-  if (secondary) {
-    const button = $(secondary);
-    if (tool === 'slides') {
-      $('outline').placeholder = '第一行输入标题，下一行开始写正文。';
-      button.textContent = '导出提纲';
-    } else if (tool === 'grid') button.textContent = '导出 CSV';
-    button.addEventListener('click',() => {
-      if (session.step) dirty = session.step.changed();
-    });
-  }
-
+  if (tool === 'slides') $('outline').placeholder = '第一行输入标题，下一行开始写正文。';
   addEventListener('keydown', e => {
     if (!(e.metaKey || e.ctrlKey) || e.altKey || e.isComposing) return;
     const key = e.key.toLowerCase();
@@ -333,3 +315,111 @@ addEventListener('DOMContentLoaded', () => {
   });
   send('ready');
 });
+
+// Each frame owns its menu so print, focus and downloads stay with the
+// selected document. Full-format exports use the workspace naming rules.
+function installExports() {
+  const bar = document.querySelector('main > .bar');
+  const trigger = document.createElement('button');
+  trigger.id = 'exportButton';
+  bar.append(trigger);
+  if (tool === 'cut') {
+    trigger.textContent = '导出片段';
+    trigger.onclick = () => send('requestExport');
+    return;
+  }
+  const formats = {
+    write:[['docx','Word 文档'],['pdf','打印 / PDF'],['txt','纯文本'],['html','网页']],
+    grid:[['xlsx','Excel 工作簿'],['csv','当前表 · 保留公式'],['values','当前表 · 仅结果']],
+    slides:[['pptx','演示文稿'],['pdf','打印 / PDF'],['outline','文字提纲']],
+    pixel:[['png','透明背景可用'],['jpeg','白色背景'],['webp','网页图片'],['psd','白底合成图']]
+  }[tool];
+  trigger.textContent = '导出';
+  trigger.setAttribute('aria-haspopup','menu');
+  trigger.setAttribute('aria-expanded','false');
+  trigger.setAttribute('aria-controls','exportMenu');
+  const menu = document.createElement('div');
+  menu.id = 'exportMenu';
+  menu.hidden = true;
+  menu.setAttribute('role','menu');
+  menu.setAttribute('aria-label','导出格式');
+  bar.append(menu);
+  function close() {
+    menu.hidden = true;
+    trigger.setAttribute('aria-expanded','false');
+  }
+  function open(last=false) {
+    menu.hidden = false;
+    trigger.setAttribute('aria-expanded','true');
+    position();
+    (last ? menu.lastElementChild : menu.firstElementChild).focus({preventScroll:true});
+  }
+  function position() {
+    if (menu.hidden) return;
+    const rect = trigger.getBoundingClientRect();
+    menu.style.right = Math.max(8,innerWidth-rect.right)+'px';
+    menu.style.top = rect.bottom+5+'px';
+    menu.style.maxHeight = Math.max(40,innerHeight-rect.bottom-14)+'px';
+  }
+  session.closeExport = close;
+  trigger.onclick = () => menu.hidden ? open() : close();
+  trigger.onkeydown = e => {
+    if (['ArrowDown','ArrowUp'].includes(e.key)) {
+      e.preventDefault();
+      open(e.key==='ArrowUp');
+    }
+  };
+  menu.onkeydown = e => {
+    const items = [...menu.children], index = items.indexOf(e.target);
+    if (e.key==='Escape') { close(); trigger.focus(); }
+    else if (e.key==='Tab') { close(); trigger.focus(); return; }
+    else if (e.key==='Home') items[0].focus();
+    else if (e.key==='End') items.at(-1).focus();
+    else if (e.key==='ArrowDown') items[(index+1)%items.length].focus();
+    else if (e.key==='ArrowUp') items.at(index-1).focus();
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  document.addEventListener('pointerdown',e=>{
+    if (!menu.contains(e.target) && e.target!==trigger) close();
+  },true);
+  addEventListener('resize',position);
+  addEventListener('blur',close);
+  for (const [key,label] of formats) {
+    const item = document.createElement('button');
+    item.setAttribute('role','menuitem');
+    item.tabIndex = -1;
+    item.dataset.export = key;
+    const ext = {outline:'TXT',values:'CSV',webp:'WebP'}[key] || key.toUpperCase();
+    const badge = document.createElement('span');
+    badge.textContent = ext;
+    item.append(badge,label);
+    menu.append(item);
+    item.onclick = () => {
+      close();
+      trigger.focus({preventScroll:true});
+      if (!session.active || session.pending) return;
+      if (key==='pdf') return window.print();
+      if (key===extension || tool==='pixel') {
+        return send('requestExport',{format:tool==='pixel' ? key : undefined});
+      }
+      // Reuse the single-file serializers without marking the source saved.
+      const action = ['outline','csv'].includes(key) ? 'save' : key;
+      session.capturing = true;
+      try {
+        $(action).onclick();
+        const stem = session.name.replace(/\.(docx?|xlsx?|pptx?|txt|md|csv|tsv|html)$/i,'') || '未命名';
+        const suffix = {outline:' - 提纲',values:' - 结果'}[key] || '';
+        const {blob,ext} = session.output;
+        session.capturing = false;
+        download(blob,stem+suffix+'.'+ext);
+      } catch (error) {
+        send('error',{message:error.message || '导出失败，请重试。'});
+      } finally {
+        session.capturing = false;
+        session.output = null;
+      }
+    };
+  }
+}

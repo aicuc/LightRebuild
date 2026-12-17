@@ -34,7 +34,6 @@ function showSaveAction(tab) {
   button.hidden = copy.hidden = ['cut','play'].includes(tab.id);
   button.disabled = copy.disabled = grant.disabled = !tab.ready || !!tab.job;
   grant.hidden = button.hidden || !tab.needsGrant;
-  $('export').classList.toggle('primary',tab.id === 'cut');
   if (button.hidden) return;
   const {handle,format} = saveTarget(tab);
   button.title = handle ? '保存到原文件「' + handle.name + '」（' + saveShortcut + '）' :
@@ -71,9 +70,17 @@ async function chooseDestination(tab,job,original) {
   const ext = format === 'jpeg' ? ['.jpg','.jpeg'] : ['.'+format];
   const options = {suggestedName:suggestedName(tab,format), types:[{description:format.toUpperCase(),
     accept:{'application/octet-stream':ext}}], excludeAcceptAllOption:true};
+  if (tab.id === 'pixel') {
+    const formats = ['png','jpeg','webp','psd'];
+    options.types = [format,...formats.filter(f=>f!==format)].map(f=>({
+      description:f.toUpperCase(),accept:{'application/octet-stream':f==='jpeg' ? ['.jpg','.jpeg'] : ['.'+f]}
+    }));
+  }
   if (original?.kind === 'file') options.startIn = original;
   const handle = job.handle = await window.showSaveFilePicker(options);
-  if (fileFormat(handle.name) !== format) throw Error('扩展名不匹配，请保存为 ' + ext.join(' 或 ') + '。');
+  if (tab.id === 'pixel' && ['png','jpeg','webp','psd'].includes(fileFormat(handle.name))) {
+    job.format = fileFormat(handle.name);
+  } else if (fileFormat(handle.name) !== format) throw Error('扩展名不匹配，请保存为 ' + ext.join(' 或 ') + '。');
   if (original && await handle.isSameEntry?.(original)) throw Error('请选择其他文件名，保留原件。');
   for (const other of documents) {
     if (other === tab) continue;
@@ -158,6 +165,7 @@ async function writeResult(tab,data) {
     if (!job.direct) {
       tab.initialName = tab.name = fresh.name;
       tab.animated = false;
+      if (tab.id === 'pixel') tab.imageFormat = job.format;
     }
     tab.lastFile = null;
     rememberCurrent(tab);

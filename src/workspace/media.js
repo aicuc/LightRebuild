@@ -159,7 +159,7 @@ const mediaEditor = (() => {
       note.textContent = ext === 'psd' || $('format').value === 'PSD' ?
         'PSD 仅支持合成图，图层、蒙版和透明度不会保留，导出 PSD 为白底平面图。' :
         session.animated ? '动画图片只能另存为静态图，原图会保留。' :
-        '保存会按原格式重新编码，可能丢失相机信息。更改格式请使用「另存为」。';
+        '保存会按原格式重新编码，可能丢失相机信息。更改格式请打开「导出」菜单。';
     }
     $('format').addEventListener('change', formatNote);
     formatNote();

@@ -1,3 +1,4 @@
+const exportFile = require('./export-menu.cjs');
 // Run after scripts/build.py. Inputs are in-memory text and our own PPTX export.
 const {chromium} = require('playwright-core');
 const assert = require('node:assert/strict');
@@ -13,7 +14,7 @@ const base = process.env.BASE || pathToFileURL(path.resolve('docs') + '/').href;
   const paper = field('#paper'), outline = field('#outline');
   const cell = ref => field('[aria-label="' + ref + '"]');
   const undo = () => field('#undo').click(), redo = () => field('#redo').click();
-  const ready = () => page.waitForSelector('#export:enabled');
+  const ready = () => page.waitForSelector('#saveFile:enabled');
   const modified = yes => page.waitForSelector('.file-tab.active' + (yes ? '.dirty' : ':not(.dirty)'));
   const fixture = (name, text) => ({name,mimeType:'application/octet-stream',buffer:Buffer.from(text)});
   async function open(file) {
@@ -102,7 +103,7 @@ const base = process.env.BASE || pathToFileURL(path.resolve('docs') + '/').href;
     await undo();
     assert.equal(await outline.inputValue(),'第一页');
     await redo();
-    const [download] = await Promise.all([page.waitForEvent('download'),page.click('#export')]);
+    const [download] = await Promise.all([page.waitForEvent('download'),exportFile(page)]);
     await modified(false);
     await undo();
     await modified(true);

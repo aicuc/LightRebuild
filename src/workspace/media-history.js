@@ -4,7 +4,7 @@
 // or three clip settings. No canvases or encoded video are held by the history.
 function installHistory() {
   const pixel = tool === 'pixel';
-  const fields = pixel ? ['light','width','format'] : ['start','end','mute'];
+  const fields = pixel ? ['light','width'] : ['start','end','mute'];
   const initial = pixel ? {x:0,y:0,w:original.width,h:original.height,turn:0} : {};
   const read = id => id === 'mute' ? $(id).checked : $(id).value;
   for (const id of fields) initial[id] = read(id);
@@ -83,7 +83,6 @@ function installHistory() {
     }
     if (pixel) {
       $('light').oninput();
-      $('format').dispatchEvent(new Event('change'));
     }
   }
 

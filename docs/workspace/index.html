@@ -127,7 +127,6 @@
       <span id="state" role="status"></span>
       <button id="switchTool" hidden></button>
       <button id="grantWrite" hidden title="向 Chrome 请求原文件写入权限并保存">允许写入</button>
-      <button id="export" disabled><svg class="icon"><use href="#download"/></svg><span>导出副本</span></button>
       <button id="saveAs" disabled><span>另存为</span></button>
       <button id="saveFile" class="primary" disabled><svg class="icon"><use href="#saveIcon"/></svg><span>保存</span></button>
     </header>
@@ -152,6 +151,7 @@
       <p><strong>撤销和重做</strong>　每个标签都有独立的编辑记录。按 ⌘Z 或 Ctrl+Z 撤销，加按 Shift 重做，也可用 Ctrl+Y。</p>
       <p><strong>保存</strong>　橙色圆点表示有修改未保存。按 ⌘S 或 Ctrl+S 直接保存到原文件。更改顶部名称只影响另存和导出。若 Chrome 尚未授权，点「允许写入」完成授权并保存。</p>
       <p>「另存为」（⌘⇧S 或 Ctrl+Shift+S）可以选位置，新建文件第一次请用它。之后按保存即可写回该位置。若改动可能破坏原文件，将停止写入并提示另存。图片保存会重新编码，可能丢失元数据。动画图片和 PSD 需另存，视频剪辑只导出片段。</p>
+      <p><strong>导出</strong>　在编辑工具栏右侧打开「导出」，按需选择格式。文档和演示可通过「打印 / PDF」保存为 PDF。导出不会改变当前文件的保存位置。</p>
       <dl>
         <dt>轻写 · DOC、DOCX、TXT、MD</dt><dd>可编辑段落、标题和基本文字格式。表格显示为段落。保存 DOCX 时会尝试保留原图、批注和页眉。Markdown 按纯文本打开。旧版 DOC 可直接修改简单正文，预览可能包含隐藏文字或修订。</dd>
         <dt>轻表 · XLS、XLSX、CSV、TSV</dt><dd>每张表最多 2,000 行、26 列。支持基础公式，日期可能显示为数字。保存 XLSX 时会尝试保留图表、合并区域和样式。旧版 XLS 可修改已有普通单元格的文字和数值，改公式请另存为 XLSX。</dd>

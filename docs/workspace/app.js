@@ -207,15 +207,13 @@ $('tabs').addEventListener('wheel', e => {
 
 function updateToolbar() {
   if (!session) return;
-  const {id,mode,file,name,ready} = session;
+  const {id,file,name,ready} = session;
   const playable = id === 'play' && extension(file.name) === 'mp4';
   const button = $('switchTool');
   button.hidden = !(playable || id === 'cut');
   button.disabled = !ready || !!session.job;
   button.dataset.next = playable ? 'cut' : 'play';
   button.textContent = playable ? '剪辑视频' : '返回播放';
-  $('export').hidden = id === 'play';
-  $('export').disabled = !ready || id === 'play' || !!session.job;
   showSaveAction(session);
   $('name').readOnly = id === 'play';
   $('name').title = id === 'play' ? name : '更改另存为或导出时的文件名';
@@ -224,11 +222,6 @@ function updateToolbar() {
   $('fileIcon').setAttribute('class','paper ' + id);
   $('fileIcon').innerHTML = '<use href="#' + id + '"/>';
   $('state').textContent = !ready ? '正在打开…' : saveStatus(session);
-  const mediaLabel = {cut:'导出片段',pixel:'导出图片'}[id];
-  const legacy = file && ['doc','xls','ppt'].includes(extension(file.name));
-  const output = tools[id].types[0].toUpperCase();
-  $('export').title = $('export').querySelector('span').textContent = mediaLabel || (legacy ? '导出 ' + output + ' 副本'
-    : mode === 'file' ? '导出副本' : '导出 ' + output);
   document.title = name + ' · 轻重构';
 }
 
@@ -269,7 +262,6 @@ function activate(tab) {
       showGrid(view.grid);
       scrollTo(0,view.top);
     }
-    $('export').disabled = true;
     document.title = '轻重构 · 工作台';
     return;
   }
@@ -389,7 +381,6 @@ $('switchTool').onclick = () => {
   labelTabs();
   activate(session);
 };
-$('export').onclick = () => send(session,{type:'save',copyOnly:!!saveTarget(session).handle});
 $('saveFile').onclick = () => requestSave(session);
 $('saveAs').onclick = () => requestSave(session,true);
 $('grantWrite').onclick = () => requestSave(session,false,true);
@@ -432,9 +423,10 @@ addEventListener('message', event => {
     labelTabs();
     if (tab.ready) rememberCurrent(tab);
     if (tab === session) updateToolbar();
-  } else if (type === 'imageFormat' && tab.id === 'pixel') {
-    tab.imageFormat = event.data.imageFormat;
-    if (tab === session) showSaveAction(tab);
+  } else if (type === 'requestExport' && tab === session && tab.ready && !tab.job) {
+    const format = tab.id === 'pixel' ? event.data.format : undefined;
+    if (tab.id === 'pixel' && !['png','jpeg','webp','psd'].includes(format)) return;
+    send(tab,{type:'save',format,copyOnly:!!saveTarget(tab).handle});
   } else if (type === 'requestSave' && tab === session) {
     requestSave(tab,event.data.saveAs);
   } else if (type === 'prepared') {
