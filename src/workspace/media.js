@@ -34,6 +34,12 @@ const mediaEditor = (() => {
     current();
   }
 
+  function dropCaption(selection) {
+    if (selection.length !== 1 || !isSubtitle(selection[0])) return false;
+    setCaption(selection[0]);
+    return true;
+  }
+
   function pickCaption(accept) {
     const input = document.createElement('input');
     input.type = 'file';
@@ -80,11 +86,9 @@ const mediaEditor = (() => {
       catch (error) { say(error.message); }
     };
     $('files').onchange = e => { update(e.target.files); e.target.value = ''; };
-    window.ondrop = e => {
-      e.preventDefault();
-      stage.classList.remove('over');
-      update(e.dataTransfer.files);
-    };
+    // editor.js routes drops to new tabs. The standalone player would replace
+    // this playlist even when the drop is meant for a different file type.
+    window.ondragover = window.ondragleave = window.ondrop = null;
     v.preload = 'auto';
     v.addEventListener('loadedmetadata', () => {
       current();
@@ -93,8 +97,15 @@ const mediaEditor = (() => {
     });
   }
 
+  function pause() {
+    if (tool === 'cut') finish(); // also restore the button and cancel a preview
+    else $('video').pause();
+  }
+
   function loadVideo(load) {
     const element = $('video');
+    // A pending play() may start after a tab switch. Never resume on activation.
+    element.addEventListener('play', () => { if (!session.active) pause(); });
     return new Promise((resolve, reject) => {
       function done() {
         element.removeEventListener('loadeddata', done);
@@ -106,6 +117,7 @@ const mediaEditor = (() => {
       element.addEventListener('loadeddata', done);
       element.addEventListener('error', done);
       load();
+      if (!session.active) pause();
     });
   }
 
@@ -148,6 +160,17 @@ const mediaEditor = (() => {
     }
     session.file = file;
     await loadVideo(() => $('open').onclick());
+    for (const id of ['play','preview']) {
+      const start = $(id).onclick;
+      $(id).onclick = async () => {
+        try { await start(); }
+        catch (error) {
+          // Switching files while play() is pending deliberately aborts it.
+          if (error.name !== 'AbortError') say('无法播放当前视频。');
+        }
+        if (!session.active || $('video').paused) pause();
+      };
+    }
     for (const id of ['start','end','mute']) $(id).addEventListener('input', changed);
     for (const id of ['markIn','markOut']) $(id).addEventListener('click', changed);
   }
@@ -166,5 +189,5 @@ const mediaEditor = (() => {
     }
   }
 
-  return {open, save, current, pickCaption};
+  return {open, save, current, pickCaption, dropCaption, pause};
 })();

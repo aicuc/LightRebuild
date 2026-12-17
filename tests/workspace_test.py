@@ -19,16 +19,16 @@ class WorkspaceTests(unittest.TestCase):
         manifest = json.loads((site/'manifest.webmanifest').read_text())
         self.assertEqual(manifest['scope'], './')
         self.assertEqual(manifest['start_url'], './index.html')
-        handler, media = manifest['file_handlers']
+        # A single launch delivers the whole selection, including mixed types.
+        # Later launches must not navigate away from unsaved edits.
+        self.assertEqual(manifest['launch_handler']['client_mode'], 'focus-existing')
+        handler, = manifest['file_handlers']
         self.assertEqual(handler['action'], manifest['start_url'])
-        self.assertEqual(handler['launch_type'], 'multiple-clients')
+        self.assertEqual(handler['launch_type'], 'single-client')
         self.assertEqual({ext for group in handler['accept'].values() for ext in group},
                          {'.doc', '.docx', '.xlsx', '.pptx', '.txt', '.md', '.csv', '.tsv',
-                          '.png', '.jpg', '.jpeg', '.webp', '.psd'})
-        self.assertEqual(media['action'], manifest['start_url'] + '?open=media')
-        self.assertEqual(media['launch_type'], 'single-client')
-        self.assertEqual({ext for group in media['accept'].values() for ext in group},
-                         {'.mp4', '.m4v', '.webm', '.mov', '.mkv', '.ogv', '.srt', '.vtt'})
+                          '.png', '.jpg', '.jpeg', '.webp', '.psd',
+                          '.mp4', '.m4v', '.webm', '.mov', '.mkv', '.ogv', '.srt', '.vtt'})
         for icon in manifest['icons']:
             self.assertTrue((site/icon['src']).is_file())
 

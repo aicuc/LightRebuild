@@ -19,17 +19,35 @@ const path = require('node:path');
     context.on('weberror', e => errors.push(e.error().message));
     context.on('console', msg => {if (msg.type() === 'error') errors.push(msg.text())});
     // Exercise the installed toolbar callback without changing any user profile.
-    const [page] = await Promise.all([
+    const [page, ids] = await Promise.all([
       context.waitForEvent('page'),
-      worker.evaluate(() => {
+      worker.evaluate(async () => {
         if (!chrome.action.onClicked.hasListener(openWorkspace)) throw Error('No toolbar listener');
-        return openWorkspace();
+        const tabs = await Promise.all([openWorkspace(), openWorkspace()]);
+        tabs.push(await openWorkspace());  // The first page may still be loading.
+        return tabs.map(tab => tab.id);
       })
     ]);
+    assert.equal(new Set(ids).size, 1, 'rapid clicks should create one workspace');
     await page.waitForURL(new URL('index.html', worker.url()).href);
     for (const [tool, ext] of [['write','docx'], ['grid','xlsx'], ['slides','pptx']]) {
       await page.click('[data-example=' + tool + ']');
       await page.waitForSelector('#export:enabled');
+      if (tool === 'write') {
+        const text = '重新点击扩展图标时保留未导出的文字';
+        const paper = page.frameLocator('#editor').locator('#paper');
+        await paper.fill(text);
+        const other = await context.newPage();
+        const activated = await worker.evaluate(async () => {
+          const tab = await openWorkspace();
+          const [active] = await chrome.tabs.query({active:true, windowId:tab.windowId});
+          return active.id;
+        });
+        assert.equal(activated, ids[0], 'toolbar should focus the existing tab');
+        assert.equal(context.pages().filter(p => p.url() === page.url()).length, 1);
+        assert.equal(await paper.innerText(), text);
+        await other.close();
+      }
       const [download] = await Promise.all([page.waitForEvent('download'), page.click('#export')]);
       assert.equal(path.extname(download.suggestedFilename()), '.' + ext);
       assert.equal(await download.failure(), null);
@@ -49,7 +67,7 @@ const path = require('node:path');
       assert.equal(await download.failure(), null);
     }
     assert.deepEqual(errors, []);
-    console.log('MV3 installed in a temporary profile, toolbar callback and offline DOCX/XLSX/PPTX exports OK');
+    console.log('MV3 in a temporary profile, toolbar tab reuse and offline DOCX/XLSX/PPTX exports OK');
   } finally {
     await context.close();
   }

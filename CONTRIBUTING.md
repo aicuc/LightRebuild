@@ -48,6 +48,7 @@ python3 tests/workspace_test.py
 node --test tests/doc.test.cjs tests/office-zip.test.cjs
 NODE_PATH="$deps/node_modules" node tests/workspace.cjs
 BASE=http://127.0.0.1:4286/ NODE_PATH="$deps/node_modules" node tests/workspace.cjs
+BASE=http://127.0.0.1:4286/ NODE_PATH="$deps/node_modules" node tests/workspace-tabs.cjs
 BASE=http://127.0.0.1:4286/ NODE_PATH="$deps/node_modules" node tests/workspace-media.cjs
 "$deps/node_modules/.bin/playwright-core" install --no-shell chromium
 NODE_PATH="$deps/node_modules" node tests/extension.cjs

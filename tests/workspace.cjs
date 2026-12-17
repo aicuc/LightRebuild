@@ -27,9 +27,10 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'light-workspace-'));
     await page.click('[data-' + mode + '=' + id + ']');
     await ready();
   }
-  async function back() {
-    await page.click('#back');
+  async function closeOnlyTab() {
+    await page.click('#tabs > .file-tab.active .tab-close');
     await page.waitForSelector('#open');
+    assert.equal(await page.locator('#tabs > .file-tab').count(), 0);
   }
   async function save(file, shortcut = false) {
     const [download] = await Promise.all([
@@ -75,16 +76,24 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'light-workspace-'));
     await page.reload();
     await ready();
     assert.equal(await paper.innerText(), '来自桌面');
-    await back();
+    await closeOnlyTab();
 
     await start('write');
     assert.equal(await paper.textContent(), '');
     await paper.fill('保留尚未导出的内容');
+    await page.locator('#state').filter({hasText:'未导出'}).waitFor();
+    // Going home suspends the editor. Only closing the tab discards changes.
     await page.click('#back');
+    await page.waitForSelector('#open');
+    assert.deepEqual(prompts, []);
+    await page.click('#tabs .tab-select');
+    await ready();
+    assert.equal(await paper.innerText(), '保留尚未导出的内容');
+    await page.click('#tabs .tab-close');
     assert.deepEqual(prompts, ['confirm']);
     assert.equal(await paper.innerText(), '保留尚未导出的内容');
     discard = true;
-    await back();
+    await closeOnlyTab();
     discard = false;
     assert.deepEqual(prompts.splice(0), ['confirm', 'confirm']);
 
@@ -94,7 +103,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'light-workspace-'));
       assert.equal(await (id === 'grid' ? cell('A1') : outline).inputValue(), '');
       assert(await page.evaluate(fits), id + ' shell overflows');
       assert(await editor.locator('body').evaluate(fits), id + ' editor overflows');
-      await back();
+      await closeOnlyTab();
     }
     await page.setViewportSize({width: 1280, height: 820});
 
@@ -114,7 +123,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'light-workspace-'));
       }
       const exported = await save(file, id === 'grid');
       if (id === 'write') assert.equal(exported, '会议提案.docx');
-      await back();
+      await closeOnlyTab();
       await open(file);
       if (id === 'write') assert.equal(await paper.innerText(), '会议记录 <修订> & 提案');
       if (id === 'grid') assert.equal(await cell('D4').inputValue(), '98');
@@ -128,12 +137,12 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'light-workspace-'));
       }
       const name = await save(path.join(dir, 'copy.' + ext));
       assert(name.includes('编辑结果') && name.includes('副本'), name);
-      await back();
+      await closeOnlyTab();
       if (id === 'slides') {
         await open(path.join(dir,'copy.pptx'));
         await editor.locator('.slide-thumb').last().click();
         assert.equal(await editor.locator('.original-page.active .layout-run').last().innerText(), '改过的正文');
-        await back();
+        await closeOnlyTab();
       }
       console.log(ext, 'round-trip OK');
     }
@@ -148,10 +157,10 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'light-workspace-'));
       await paper.fill('春季会议纪要（已修订）');
       const result = path.join(dir, '新版文稿.docx');
       assert.equal(await save(result), '旧文稿 - 副本.docx');
-      await back();
+      await closeOnlyTab();
       await open(result);
       assert.equal(await paper.innerText(), '春季会议纪要（已修订）');
-      await back();
+      await closeOnlyTab();
       console.log('Word 97–2003 DOC → DOCX OK');
     }
     await page.setInputFiles('#pick', fixture('旧文档.doc', 'legacy'));
@@ -165,7 +174,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'light-workspace-'));
     await page.waitForSelector('#open');
     await open(fixture('预算.csv', '数量,单价,小计\n7,6,=A2*B2'));
     assert.equal(await cell('C2').inputValue(), '42');
-    await back();
+    await closeOnlyTab();
     await page.locator('#open').evaluate(button => {
       const dataTransfer = new DataTransfer();
       dataTransfer.items.add(new File(['拖入的笔记'], '笔记.md', {type: 'text/markdown'}));
@@ -175,14 +184,14 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'light-workspace-'));
     });
     await ready();
     assert.equal(await paper.innerText(), '拖入的笔记');
-    await back();
+    await closeOnlyTab();
     await page.click('#recentTab');
     await page.locator('#recents').filter({hasText: '笔记.md'}).waitFor();
     assert(!(await page.innerText('#recents')).includes('损坏.docx'));
     await page.getByRole('button', {name: /笔记.md/}).click();
     await ready();
     assert.equal(await paper.innerText(), '拖入的笔记');
-    await back();
+    await closeOnlyTab();
     await page.click('#clear');
     assert.equal(await page.locator('#recents button').count(), 0);
     await page.waitForSelector('#empty');

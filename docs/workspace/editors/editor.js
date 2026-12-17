@@ -10,7 +10,7 @@ const say = message => {
 const extension = {write:'docx', grid:'xlsx', slides:'pptx'}[tool];
 const isMedia = ['pixel','cut','play'].includes(tool);
 const local = location.protocol === 'file:';
-const session = {ready:false, loading:false, modified:false, name:'', file:null, imported:false};
+const session = {ready:false, loading:false, active:true, modified:false, name:'', file:null, imported:false};
 const send = (type, detail = {}) => {
   if (parent !== window) parent.postMessage({type, ...detail}, local ? '*' : location.origin);
 };
@@ -26,6 +26,35 @@ Object.defineProperty(window, 'dirty', {
   }
 });
 const replaceOK = () => !dirty || confirm('当前编辑尚未导出，确定替换吗？');
+
+function setActive(active) {
+  session.active = active;
+  if (active) return;
+  // A file launch can switch tabs without first focusing the parent toolbar.
+  // Commit a formula or cell as we would when the user clicks away.
+  if (tool === 'grid') document.activeElement?.blur();
+  if (tool === 'play' || tool === 'cut') mediaEditor.pause();
+}
+
+// Drag events do not bubble across frame boundaries. Capture only file drops,
+// leaving text selections and the native editing gestures in the current tab.
+async function dropFiles(e) {
+  const data = e.dataTransfer;
+  if (!data.types.includes('Files')) return;
+  e.preventDefault();
+  e.stopPropagation();
+  document.body.classList.remove('file-over');
+  const files = Array.from(data.files);
+  if (tool === 'play' && session.ready && mediaEditor.dropCaption(files)) return;
+  // File handles must be requested synchronously while the drop is readable.
+  const handles = await Promise.all(Array.from(data.items).filter(item => item.kind === 'file')
+    .map(async item => {
+      try { return await item.getAsFileSystemHandle?.(); }
+      catch { return null; }
+    }));
+  try { send('dropFiles', {files, handles}); }
+  catch { send('dropFiles', {files, handles:[]}); }
+}
 
 function pick(accept, handle) {
   const file = session.file;
@@ -112,7 +141,7 @@ async function openEditor({mode, file, files, name}) {
     session.ready = true;
     send('opened');
     if (tool === 'play') mediaEditor.current();
-    if (mode === 'blank') {
+    if (mode === 'blank' && session.active) {
       const field = $('paper') || $('outline') || document.querySelector('.cell');
       field.focus({preventScroll:true});
     }
@@ -148,15 +177,29 @@ addEventListener('DOMContentLoaded', () => {
   }
 
   addEventListener('keydown', e => {
-    if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 's') {
-      e.preventDefault();
-      if (!e.repeat && !e.isComposing) saveEditor();
-    }
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || e.isComposing) return;
+    const key = e.key.toLowerCase();
+    if (key !== 'o' && key !== 's') return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (key === 'o') send('chooseFiles');
+    else saveEditor();
   });
+  addEventListener('dragover', e => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    document.body.classList.add('file-over');
+  });
+  addEventListener('dragleave', e => {
+    if (!e.relatedTarget) document.body.classList.remove('file-over');
+  });
+  addEventListener('drop', dropFiles, true);
   addEventListener('message', e => {
     if (e.source !== parent || parent === window || !e.data) return;
     if (local ? !['null', 'file://'].includes(e.origin) : e.origin !== location.origin) return;
     const {type, name} = e.data;
+    if ((type === 'visibility' || type === 'open') && typeof e.data.active === 'boolean') setActive(e.data.active);
     if (type === 'open' && !session.loading && !session.ready) openEditor(e.data);
     if (type === 'rename' && typeof name === 'string') session.name = name;
     if (type === 'save') saveEditor();

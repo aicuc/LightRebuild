@@ -81,11 +81,57 @@ kbd{margin-left:6px;font:500 13px/1.5 "Avenir Next",sans-serif;color:#fff8f2;bac
 #empty{text-align:center;padding:54px 15px;color:var(--hint);font-size:14px;border-bottom:1px solid var(--line)}
 footer{justify-content:center;gap:7px;padding:25px 0;color:#757773;font-size:13px}
 footer .icon{width:16px;height:16px}
-#work{height:100vh;height:100dvh;display:flex;flex-direction:column;background:#f6f7fa}
-.editbar{background:white;min-height:64px;gap:14px;border-bottom:1px solid var(--line);padding:8px max(3vw,(100vw - 1140px)/2)}
-#back{gap:8px;font-weight:550;padding:7px 12px;border-radius:8px;margin-left:-10px}
-#back .icon{transform:rotate(180deg)}
-.editbar .paper{width:25px;height:28px;margin-left:4px}
+/* A single row of open files stays available from both the home and the editors. */
+:root{--strip-height:45px}
+#tabbar{
+  position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:6px;padding:0 max(12px,1.7vw);
+  height:var(--strip-height);background:#f0f1f3;box-shadow:inset 0 -1px #dedfe2;user-select:none;
+}
+#tabbar :focus-visible{outline-offset:-3px;outline-width:2px}
+#tabHome,#tabOpen,#tabMenu{flex:none}
+#tabbar:not([hidden]) + #home .top{height:55px}
+#tabbar:not([hidden]) + #home .brand,#tabbar:not([hidden]) + #home nav a[aria-current]{display:none}
+#tabbar:not([hidden]) + #home nav{margin-left:0}
+#back{height:34px;padding:0 12px 0 7px;gap:9px;font-size:14px;font-weight:640;border-radius:8px}
+#back[aria-pressed=true]{background:#fff;box-shadow:0 1px 3px #383e4412}
+#tabs{display:flex;align-items:stretch;align-self:stretch;min-width:0;gap:3px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:6px 0 0}
+#tabs::-webkit-scrollbar{display:none}
+.file-tab{position:relative;display:flex;align-items:center;flex:0 1 auto;width:226px;min-width:144px;max-width:244px;border-radius:9px 9px 0 0;color:#595f65;padding-right:6px;gap:3px}
+.file-tab:not(.active):before{content:"";position:absolute;left:0;top:9px;bottom:10px;width:1px;background:#d6d9dc}
+.file-tab.active+.file-tab:before{background:transparent}
+.file-tab:not(.active):hover{background:#e6e8eb}
+.file-tab.active{background:white;color:#242628;box-shadow:inset 0 2px var(--accent)}
+.tab-select{align-self:stretch;justify-content:flex-start;flex:1;min-width:0;gap:9px;padding:0 3px 0 13px;text-align:left;font-size:13px;line-height:1.4}
+.file-tab.active .tab-select{font-weight:640}
+.tab-label{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#tabbar .paper{width:18px;height:21px}
+.tab-close{width:25px;height:25px;flex:none;color:#757b82;border-radius:6px}
+.tab-close .icon{height:15px;width:15px}
+.tab-close:hover{background:#d7dbe1;color:#20262c}
+.file-tab.active .tab-close:hover{background:#edeff2}
+.dirty .tab-select:after,#tabList .dirty:after{content:'';flex:none;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+#tabOpen,#tabListButton{color:#51575f;border-radius:7px;height:32px;gap:5px}
+#tabOpen{width:32px}
+#tabOpen:hover,#tabListButton:hover,#tabListButton[aria-expanded=true]{background:#dde1e5;color:#232628}
+#tabMenu{position:relative;margin-left:auto}
+#tabListButton{padding:0 9px;background:#e5e7ea;min-width:46px;font-size:13px;font-variant-numeric:tabular-nums}
+#tabListButton .icon{width:15px;height:15px}
+#tabList{position:absolute;right:0;top:calc(100% + 6px);width:min(345px,92vw);padding:5px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 9px 35px #222c3c20;max-height:65dvh;overflow:auto}
+#tabList button{width:100%;gap:10px;padding:10px;text-align:left;justify-content:flex-start;font-size:14px;overflow-wrap:anywhere;border-radius:7px}
+#tabList button:hover{background:#f4f5f6}
+#tabList button[aria-pressed=true]{background:#fff3e9;color:#b73f17}
+#work{height:calc(100vh - var(--strip-height));height:calc(100dvh - var(--strip-height));display:flex;flex-direction:column;background:#f6f7fa}
+.editbar{background:white;min-height:52px;gap:14px;border-bottom:1px solid var(--line);padding:6px max(3vw,(100vw - 1140px)/2)}
+.editbar .paper{width:21px;height:24px}
+@media(max-width:700px){
+  #tabbar{gap:4px;padding:0 6px}
+  #back{padding:0 6px}#back span{display:none}
+  .file-tab{min-width:137px;max-width:195px;padding-right:3px}
+  .tab-select{padding-left:8px;gap:6px}
+  .tab-close{width:29px;height:31px}
+  #tabListButton{padding:0 6px;min-width:38px;gap:3px}
+  #tabOpen{width:30px}
+}
 #name{font-weight:600;min-width:0;width:min(40vw,420px);font-size:16px;border-radius:5px;padding:4px 6px;margin-left:-10px;text-overflow:ellipsis}
 #name:not(:read-only):is(:hover,:focus){background:#f6f7f8}
 #switchTool{min-height:39px;padding:8px 15px;border-radius:8px;background:#eef5f3;color:#146955;font-size:14px;font-weight:600;flex:none}
@@ -93,11 +139,12 @@ footer .icon{width:16px;height:16px}
 #switchTool[data-next=cut]{background:#fcecf2;color:#ac355f}
 #switchTool[data-next=cut]:hover{background:#fae0e9}
 #state{margin-left:auto;color:var(--hint);font-size:13px;white-space:nowrap}
-#export{font-size:14px;padding:9px 16px;flex:none;border-radius:8px;gap:7px}
+#export{font-size:14px;padding:7px 15px;flex:none;border-radius:8px;gap:7px}
 #export svg{width:17px;height:17px}
-#surface{min-height:0;flex:1}
-#editor{display:block;width:100%;height:100%;border:none}
-#drop{position:fixed;inset:12px;z-index:5;display:flex;align-items:center;justify-content:center;gap:14px;border-radius:20px;border:3px dashed #e46934;color:#a2411b;background:#fff5e9f5;pointer-events:none;font-size:22px;font-weight:650}
+#surface{min-height:0;flex:1;position:relative}
+#surface iframe{position:absolute;inset:0;display:block;width:100%;height:100%;border:none}
+#surface iframe:not(#editor){visibility:hidden;pointer-events:none}
+#drop{position:fixed;inset:12px;z-index:5;display:flex;align-items:center;justify-content:center;gap:14px;border-radius:20px;border:3px dashed #e46934;color:#a2411b;background:#fff5e9f5;pointer-events:none;font-size:clamp(15px,3vw,22px);font-weight:650}
 #drop .icon{width:36px;height:36px}
 #toast{position:fixed;bottom:34px;left:50%;transform:translateX(-50%);z-index:6;border-radius:11px;background:#272927;color:#fff;padding:13px 20px;box-shadow:0 4px 12px #0001;font-size:14px;width:max-content;max-width:90vw;overflow-wrap:anywhere}
 dialog{border:0;background:white;color:var(--ink);border-radius:19px;max-width:min(92vw,520px);max-height:86dvh;line-height:1.75;box-shadow:0 15px 90px #30231625;padding:29px 32px}
@@ -134,7 +181,7 @@ dialog .primary{margin-top:20px;font-size:14px;padding:10px 16px}
   .files.cards button{display:block;padding:14px 8px}.files.cards strong{flex-direction:column;gap:9px}
   .files.cards b{max-width:100%;font-size:13px}.files.cards .icon{display:none}
   .editbar{gap:9px;min-height:57px;padding:8px 14px}
-  #back{padding:6px;margin-left:-6px}#back span,#state,.editbar .paper{display:none}
+  #state,.editbar .paper{display:none}
   #switchTool{min-height:35px}
   #switchTool,#export{padding:8px 11px;font-size:13px}#name{font-size:15px;flex:1;margin:0}
   footer{padding:27px 0}dialog{padding:24px}

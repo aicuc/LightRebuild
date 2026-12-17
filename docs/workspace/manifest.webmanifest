@@ -6,6 +6,7 @@
   "description": "在本机打开文档、表格、演示和图片，播放或剪辑视频。",
   "scope": "./",
   "start_url": "./index.html",
+  "launch_handler": { "client_mode": "focus-existing" },
   "display": "standalone",
   "theme_color": "#faf9f6",
   "background_color": "#faf9f6",
@@ -16,7 +17,7 @@
   "file_handlers": [
     {
       "action": "./index.html",
-      "launch_type": "multiple-clients",
+      "launch_type": "single-client",
       "accept": {
         "application/msword": [".doc"],
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
@@ -29,13 +30,7 @@
         "image/png": [".png"],
         "image/jpeg": [".jpg", ".jpeg"],
         "image/webp": [".webp"],
-        "image/vnd.adobe.photoshop": [".psd"]
-      }
-    },
-    {
-      "action": "./index.html?open=media",
-      "launch_type": "single-client",
-      "accept": {
+        "image/vnd.adobe.photoshop": [".psd"],
         "video/mp4": [".mp4", ".m4v"],
         "video/webm": [".webm"],
         "video/quicktime": [".mov"],

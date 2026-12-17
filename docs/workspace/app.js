@@ -18,7 +18,7 @@ const subtitles = ['srt','vtt'];
 const legacy = new Map([['xls','XLSX'], ['ppt','PPTX']]);
 const extension = name => name.slice(name.lastIndexOf('.') + 1).toLowerCase();
 const targetOrigin = local ? '*' : location.origin;
-let session, toastTimer;
+let session = null, toastTimer;
 
 function notify(message) {
   clearTimeout(toastTimer);
@@ -110,11 +110,11 @@ function renderRecent() {
   showRecent(!$('recents').hidden);
 }
 
-function rememberCurrent() {
-  const {file,handles} = session;
+function rememberCurrent(tab) {
+  const {file,handles} = tab;
   const handle = handles.find(h => h?.name === file.name);
-  if (session.lastFile === file.name) return;
-  session.lastFile = file.name;
+  if (tab.lastFile === file.name) return;
+  tab.lastFile = file.name;
   recent = recent.filter(r => (r.handle || r.file).name !== file.name);
   recent.unshift({time:Date.now(), ...(handle ? {handle} : {file})});
   recent.length = Math.min(8, recent.length);
@@ -128,160 +128,334 @@ $('clear').onclick = () => {
   record('write').catch(() => notify('未能清除浏览器记录，请在网站设置中清除本地数据。'));
 };
 
-function send(data) {
-  session.frame.contentWindow.postMessage(data, targetOrigin);
+// One browsing context per document keeps the selection, undo history, media
+// time and unsaved changes intact. Moving a live iframe would reload its page.
+const documents = [];
+function send(tab, data) {
+  tab.frame.contentWindow?.postMessage(data, targetOrigin);
 }
 
-function updateSwitch() {
-  const {id, file, ready} = session;
-  const button = $('switchTool');
+function fileIcon(id) {
+  return '<svg aria-hidden="true" class="paper '+id+'"><use href="#'+id+'"/></svg>';
+}
+
+function updateTab(tab) {
+  const {button,select,close,label,dirty} = tab;
+  button.classList.toggle('dirty',dirty);
+  button.classList.toggle('active',session === tab);
+  select.setAttribute('aria-pressed',session === tab);
+  select.title = label + (dirty ? ' · 有修改未导出' : '');
+  select.setAttribute('aria-label',select.title);
+  close.title = '关闭「'+label+'」';
+  close.setAttribute('aria-label',close.title);
+  select.querySelector('.tab-label').textContent = label;
+}
+
+// Only the tab caption gets a suffix. Two folders may contain identically
+// named files, and an export should keep the filename chosen in that editor.
+function labelTabs() {
+  const names = new Map();
+  for (const tab of documents) {
+    const n = (names.get(tab.name) || 0)+1;
+    names.set(tab.name,n);
+    tab.label = tab.name + (n > 1 ? ' (' + n + ')' : '');
+    updateTab(tab);
+  }
+  $('tabbar').hidden = !documents.length;
+  $('tabCount').textContent = documents.length;
+  $('tabMenu').hidden = documents.length < 2;
+  if (!$('tabList').hidden) showList(documents.length > 1);
+}
+
+function showList(open) {
+  $('tabListButton').setAttribute('aria-expanded',open);
+  $('tabList').hidden = !open;
+  $('tabList').replaceChildren();
+  if (!open) return;
+  for (const tab of documents) {
+    const row = document.createElement('button');
+    row.innerHTML = fileIcon(tab.id) + '<span></span>';
+    row.lastChild.textContent = tab.label;
+    row.classList.toggle('dirty',tab.dirty);
+    row.setAttribute('aria-pressed',session === tab);
+    row.onclick = () => { activate(tab); tab.select.focus({preventScroll:true}); };
+    $('tabList').append(row);
+  }
+}
+$('tabListButton').onclick = () => showList($('tabList').hidden);
+document.addEventListener('click', e => {
+  if (!$('tabList').hidden && !$('tabMenu').contains(e.target)) showList(false);
+});
+addEventListener('blur', () => {
+  if (!$('tabList').hidden) showList(false);
+});
+$('tabMenu').onkeydown = e => {
+  if (e.key === 'Escape') { showList(false); $('tabListButton').focus(); }
+};
+$('tabs').addEventListener('wheel', e => {
+  const strip = $('tabs');
+  if (!e.deltaX && !e.ctrlKey && strip.scrollWidth > strip.clientWidth) {
+    strip.scrollLeft += e.deltaY;
+    e.preventDefault();
+  }
+},{passive:false});
+
+function updateToolbar() {
+  if (!session) return;
+  const {id,mode,file,name,ready,dirty,saved} = session;
   const playable = id === 'play' && extension(file.name) === 'mp4';
+  const button = $('switchTool');
   button.hidden = !(playable || id === 'cut');
   button.disabled = !ready;
   button.dataset.next = playable ? 'cut' : 'play';
   button.textContent = playable ? '剪辑视频' : '返回播放';
-}
-
-function edit(id, mode, name, file = null, files = [], handles = []) {
-  if (session) return notify('请先返回工作台，再打开另一个文件。');
-  const frame = document.createElement('iframe');
-  frame.id = 'editor';
-  frame.title = id === 'play' ? '视频播放器' : tools[id].kind + '编辑器';
-  frame.allowFullscreen = true;
-  frame.src = 'editors/' + id + '.html';
-  session = {id, frame, mode, name, file, files, handles, dirty:false, ready:false, trigger:document.activeElement};
-  updateSwitch();
   $('export').hidden = id === 'play';
+  $('export').disabled = !ready || id === 'play';
   $('name').readOnly = id === 'play';
   $('name').title = id === 'play' ? name : '修改导出文件名';
-  $('export').disabled = true;
   $('name').value = name;
-  $('name').disabled = true;
+  $('name').disabled = !ready;
   $('fileIcon').setAttribute('class','paper ' + id);
   $('fileIcon').innerHTML = '<use href="#' + id + '"/>';
-  $('state').textContent = '正在打开…';
+  $('state').textContent = !ready ? '正在打开…' : dirty ? '有修改未导出' : saved ? '已请求下载'
+    : id === 'play' ? '本机播放' : '本机编辑';
   const mediaLabel = {cut:'导出片段',pixel:'导出图片'}[id];
   $('export').querySelector('span').textContent = mediaLabel || (mode === 'file' ? '导出副本' : '导出 ' + tools[id].types[0].toUpperCase());
-  $('toast').hidden = $('home').hidden = true;
-  $('work').hidden = false;
-  $('surface').replaceChildren(frame);
   document.title = name + ' · 轻重构';
-  session.timeout = setTimeout(() => {
-    closeEditor();
-    notify('编辑器加载超时，请刷新页面后重试。');
-  }, 90000);
 }
 
-function closeEditor(switching = false) {
-  if (!session) return false;
-  const action = switching ? '返回播放器' : '返回工作台';
-  if (session.dirty && !confirm('还有修改未导出，确定放弃并' + action + '吗？')) return false;
-  const previous = session;
-  session = null;
-  clearTimeout(previous.timeout);
-  previous.frame.remove();
-  $('work').hidden = $('toast').hidden = true;
-  $('home').hidden = false;
-  $('export').disabled = true;
-  document.title = '轻重构 · 工作台';
-  if (previous.trigger?.isConnected) previous.trigger.focus({preventScroll:true});
-  return true;
+function revealTab() {
+  if (!session) return;
+  const strip = $('tabs').getBoundingClientRect();
+  const item = session.button.getBoundingClientRect();
+  if (item.left < strip.left) $('tabs').scrollLeft += item.left - strip.left;
+  else if (item.right > strip.right) $('tabs').scrollLeft += item.right - strip.right;
 }
-$('back').onclick = () => closeEditor();
+new ResizeObserver(revealTab).observe($('tabs'));
+
+function activate(tab) {
+  const previous = session;
+  session = tab;
+  showList(false);
+  if (previous && previous !== tab) {
+    previous.frame.removeAttribute('id');
+    previous.frame.inert = true;
+    if (previous.frame.isConnected) send(previous,{type:'visibility',active:false});
+    updateTab(previous);
+  }
+  $('home').hidden = !!tab;
+  $('work').hidden = !tab;
+  $('back').setAttribute('aria-pressed',!tab);
+  $('drop').hidden = true;
+  if (!tab) {
+    $('export').disabled = true;
+    document.title = '轻重构 · 工作台';
+    return;
+  }
+  tab.frame.id = 'editor';
+  tab.frame.inert = false;
+  if (tab.started) send(tab,{type:'visibility',active:true});
+  updateTab(tab);
+  updateToolbar();
+  revealTab();
+}
+
+function closeTab(tab, failed = false) {
+  if (!failed && tab.dirty && !confirm('「'+tab.label+'」还有修改未导出，确定放弃并关闭吗？')) return;
+  const index = documents.indexOf(tab);
+  if (index < 0) return;
+  clearTimeout(tab.timeout);
+  documents.splice(index,1);
+  tab.button.remove();
+  tab.frame.remove();
+  labelTabs();
+  if (session === tab) activate(documents[index] || documents[index-1] || null);
+}
+
+// Switching between player and cutter changes just the contents of this tab.
+function loadFrame(tab, id) {
+  const frame = document.createElement('iframe');
+  frame.title = tab.name + ' · ' + (id === 'play' ? '视频播放器' : tools[id].kind + '编辑器');
+  frame.allowFullscreen = true;
+  frame.inert = true;
+  frame.src = 'editors/' + id + '.html';
+  tab.frame?.remove();
+  clearTimeout(tab.timeout);
+  Object.assign(tab,{id,frame,started:false,ready:false,dirty:false,saved:false});
+  tab.select.innerHTML = fileIcon(id) + '<span class="tab-label"></span>';
+  $('surface').append(frame);
+  tab.timeout = setTimeout(() => {
+    closeTab(tab,true);
+    notify('「'+tab.name+'」打开超时，请重试。');
+  },90000);
+}
+
+function createTab(id,mode,name,file=null,files=[],handles=[]) {
+  const button = document.createElement('div');
+  button.className = 'file-tab';
+  button.innerHTML = '<button class="tab-select"></button><button class="tab-close"><svg class="icon"><use href="#close"/></svg></button>';
+  const [select,close] = button.children;
+  const tab = {button,select,close,mode,name,initialName:name,file,files,handles};
+  select.onclick = () => activate(tab);
+  close.onclick = () => closeTab(tab);
+  button.onauxclick = e => { if (e.button === 1) { e.preventDefault(); closeTab(tab); } };
+  select.onkeydown = e => {
+    const i = documents.indexOf(tab), n = documents.length;
+    const target = {ArrowLeft:(i+n-1)%n,ArrowRight:(i+1)%n,Home:0,End:n-1}[e.key];
+    if (!Number.isInteger(target)) return;
+    e.preventDefault();
+    activate(documents[target]);
+    session.select.focus({preventScroll:true});
+  };
+  documents.push(tab);
+  $('tabs').append(button);
+  loadFrame(tab,id);
+  return tab;
+}
+
+function edit(id,mode,name) {
+  const tab = createTab(id,mode,name);
+  labelTabs();
+  activate(tab);
+}
+
+$('back').onclick = () => activate(null);
+$('tabOpen').onclick = () => chooseFiles();
+// The original home navigation would reload the app and discard live frames.
+for (const link of document.querySelectorAll('.brand, nav a[aria-current]')) {
+  link.onclick = e => { e.preventDefault(); activate(null); scrollTo(0,0); };
+}
+$('store').onclick = () => { $('store').target = documents.length ? '_blank' : '_self'; };
 $('switchTool').onclick = () => {
-  const {file,files,handles,trigger} = session;
+  const {file,dirty,label} = session;
   const id = $('switchTool').dataset.next;
   if (id === 'cut' && file.size > 2**31) return notify('视频超过 2 GiB，无法使用轻剪。');
-  if (!closeEditor(true)) return;
-  edit(id, 'file', file.name, file, files, handles);
-  session.trigger = trigger;
+  if (dirty && !confirm('「'+label+'」还有修改未导出，确定放弃并返回播放器吗？')) return;
+  session.name = session.initialName = file.name;
+  loadFrame(session,id);
+  labelTabs();
+  activate(session);
 };
-$('export').onclick = () => send({type:'save'});
+$('export').onclick = () => send(session,{type:'save'});
 $('name').oninput = () => {
-  const name = $('name').value.trim() || session.name;
-  document.title = name + ' · 轻重构';
-  send({type:'rename',name});
+  session.name = $('name').value.trim() || session.initialName;
+  document.title = session.name + ' · 轻重构';
+  labelTabs();
+  send(session,{type:'rename',name:session.name});
 };
 $('name').onblur = () => {
-  if (!$('name').value.trim() && session) $('name').value = session.name;
+  if (session) $('name').value = session.name;
 };
 $('name').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); };
 
 addEventListener('message', event => {
-  if (!session || event.source !== session.frame.contentWindow || !event.data) return;
-  if (local ? !['null','file://'].includes(event.origin) : event.origin !== location.origin) return;
-  const {type, value, name, message} = event.data;
-  if (type === 'ready' && !session.ready) {
-    const {mode,name,file,files} = session;
-    send({type:'open',mode,name,file,files});
+  if (!event.data || (local ? !['null','file://'].includes(event.origin) : event.origin !== location.origin)) return;
+  // Replies can arrive after another file has already taken focus.
+  const tab = documents.find(t => t.frame.contentWindow === event.source);
+  if (!tab) return;
+  const {type,value,name,message,files,handles} = event.data;
+  if (type === 'ready' && !tab.started) {
+    tab.started = true;
+    send(tab,{type:'open',mode:tab.mode,name:tab.name,file:tab.file,files:tab.files,active:tab === session});
   } else if (type === 'opened') {
-    clearTimeout(session.timeout);
-    session.ready = true;
-    $('name').disabled = false;
-    $('export').disabled = session.id === 'play';
-    $('state').textContent = session.id === 'play' ? '本机播放' : '本机编辑';
-    updateSwitch();
-    if (session.file) rememberCurrent();
-  } else if (type === 'current' && session.id === 'play') {
-    // The player reports changes from its playlist, autoplay and additional drops.
-    const {file,files} = event.data;
+    clearTimeout(tab.timeout);
+    tab.ready = true;
+    if (tab.file) rememberCurrent(tab);
+    if (tab === session) updateToolbar();
+  } else if (type === 'current' && tab.id === 'play') {
+    const {file} = event.data;
     if (!(file instanceof File) || format.get(extension(file.name)) !== 'play') return;
-    session.file = file;
-    session.files = files || [file];
-    session.name = $('name').value = $('name').title = file.name;
-    document.title = file.name + ' · 轻重构';
-    updateSwitch();
-    if (session.ready) rememberCurrent();
-  } else if (type === 'dirty') {
-    session.dirty = !!value;
-    $('state').textContent = session.dirty ? '有修改未导出' : '本机编辑';
-  } else if (type === 'saved') {
-    $('state').textContent = '已请求下载';
-    notify('正在下载「' + name + '」');
+    tab.file = file;
+    tab.files = files || [file];
+    tab.name = tab.initialName = file.name;
+    labelTabs();
+    if (tab.ready) rememberCurrent(tab);
+    if (tab === session) updateToolbar();
+  } else if (type === 'dirty' || type === 'saved') {
+    tab.dirty = type === 'dirty' && !!value;
+    tab.saved = type === 'saved';
+    updateTab(tab);
+    if (tab === session) $('state').textContent = tab.saved ? '已请求下载' : tab.dirty ? '有修改未导出' : '本机编辑';
+    if (tab.saved) notify('正在下载「' + name + '」');
   } else if (type === 'error') {
-    if (!session.ready) closeEditor();
-    notify(message || '无法处理该文件，请检查文件格式。');
+    if (!tab.ready) closeTab(tab,true);
+    notify('「'+tab.name+'」'+(message || '无法处理该文件，请检查文件格式。'));
+  } else if (type === 'chooseFiles' && tab === session) {
+    chooseFiles();
+  } else if (type === 'dropFiles') {
+    $('drop').hidden = true;
+    openFiles(files,handles);
   }
 });
 
 addEventListener('beforeunload', e => {
-  if (session?.dirty) { e.preventDefault(); e.returnValue = ''; }
+  if (documents.some(tab => tab.dirty)) { e.preventDefault(); e.returnValue = ''; }
 });
 
-function openFiles(files, handles = [], preferred) {
-  if (!files.length) return;
-  for (const file of files) {
+// Only use an actual handle or a File object's identity to reuse a document.
+// Matching by basename alone would lose distinct files from different folders.
+async function existingTab(file,handle) {
+  for (const tab of documents) {
+    if (tab.file === file) return tab;
+    if (!handle || tab.file?.name !== file.name) continue;
+    const other = tab.handles.find(h => h?.name === file.name);
+    if (!other) continue;
+    if (other === handle) return tab;
+    try { if (await handle.isSameEntry?.(other)) return tab; }
+    catch { /* A stale handle shouldn't prevent the file from opening. */ }
+  }
+}
+
+async function openFiles(files, handles = [], preferred) {
+  if (!files?.length) return;
+  $('toast').hidden = true;
+  const pending = [], rejected = [];
+  for (const [i,file] of files.entries()) {
     const ext = extension(file.name);
-    if (legacy.has(ext)) return notify('暂不支持旧版 .' + ext + ' 文件，请先另存为 ' + legacy.get(ext) + '。');
-    if (!format.has(ext) && !subtitles.includes(ext)) return notify('暂不支持「' + file.name + '」。点击右上角帮助查看支持的格式。');
+    if (handles[i]?.kind === 'directory') rejected.push('请拖入文件，暂不支持文件夹。');
+    else if (legacy.has(ext)) rejected.push('旧版 .'+ext+' 请先另存为 '+legacy.get(ext)+'。');
+    else if (subtitles.includes(ext)) pending.push({file,handle:handles[i],id:'caption'});
+    else if (!format.has(ext)) rejected.push('暂不支持「'+file.name+'」。');
+    else if (preferred && !tools[preferred].types.includes(ext)) rejected.push('请选择 '+tools[preferred].types.join('、').toUpperCase()+' 文件。');
+    else pending.push({file,handle:handles[i],id:preferred || format.get(ext)});
   }
-  const primary = files.find(file => !subtitles.includes(extension(file.name)));
-  if (!primary) return notify('请将字幕与视频一起打开，或在播放器中选择「添加字幕」。');
-  const ext = extension(primary.name);
-  if (files.length > 1 && (preferred === 'cut' || !files.every(file => {
-    const type = extension(file.name);
-    return format.get(type) === 'play' || subtitles.includes(type);
-  }))) return notify('多选仅适用于播放视频和字幕。其他文件请一次打开一个。');
-  if (preferred && !tools[preferred].types.includes(ext)) {
-    return notify('请选择 ' + tools[preferred].types.join('、').toUpperCase() + ' 文件。');
+  const media = pending.filter(p => p.id === 'play' || p.id === 'caption');
+  const captions = media.some(p => p.id === 'caption');
+  const playlist = preferred === 'play' || captions;
+  if (captions && !media.some(p => p.id === 'play')) rejected.push('请将字幕与视频一起打开，或在播放器中选择「添加字幕」。');
+  let first, grouped = false;
+  for (const {file,handle,id} of pending) {
+    if (id === 'caption') continue;
+    const group = id === 'play' && playlist;
+    if (group && grouped) continue;
+    if (group) grouped = true;
+    const existing = !group && !preferred && await existingTab(file,handle);
+    const tab = existing && documents.includes(existing) ? existing :
+      createTab(id,'file',file.name,file,group ? media.map(p=>p.file) : [file],
+        group ? media.map(p=>p.handle) : [handle]);
+    first ||= tab;
   }
-  edit(preferred || format.get(ext), 'file', primary.name, primary, files, handles);
+  if (first && documents.includes(first)) {
+    labelTabs();
+    activate(first);
+  }
+  if (rejected.length) notify(rejected[0]+(rejected.length>1 ? ' 共跳过 '+rejected.length+' 项。' : ''));
 }
 
 async function fromHandles(handles, preferred) {
-  try {
-    const files = await Promise.all(handles.map(async handle => {
+  const files = [], readable = [];
+  let skipped = 0;
+  for (const handle of handles) {
+    try {
       if (handle.requestPermission && await handle.requestPermission({mode:'read'}) !== 'granted') {
         throw new DOMException('未授权', 'NotAllowedError');
       }
-      return handle.getFile();
-    }));
-    openFiles(files, handles, preferred);
-  } catch (e) {
-    notify(e.name === 'NotAllowedError'
-      ? '没有读取权限。请点击「打开本地文件」重新选择。'
-      : '无法读取文件，可能已移动或权限已失效。请重新选择。');
+      files.push(await handle.getFile());
+      readable.push(handle);
+    } catch { skipped++; }
   }
+  await openFiles(files,readable,preferred);
+  if (skipped) notify(skipped+' 个文件无法读取，请检查文件位置和读取权限。');
 }
 
 function extensionsFor(id) {
@@ -305,7 +479,7 @@ picker.onchange = () => {
 picker.oncancel = () => configurePicker();
 
 async function chooseFiles(id) {
-  if ('showOpenFilePicker' in window) {
+  if (typeof window.showOpenFilePicker === 'function') {
     try {
       const handles = await showOpenFilePicker({
         multiple: !id || id === 'play',
@@ -328,34 +502,34 @@ if (!/Mac|iPhone|iPad/.test(navigator.platform)) $('shortcut').textContent = 'Ct
 addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing || $('guide').open) return;
   const key = e.key.toLowerCase();
-  if (!session && key === 'o') { e.preventDefault(); if (!e.repeat) $('open').click(); }
+  if (key === 'o') { e.preventDefault(); if (!e.repeat) $('open').click(); }
   if (session && session.id !== 'play' && key === 's') { e.preventDefault(); if (!e.repeat) $('export').click(); }
 });
 addEventListener('dragover', e => {
   if (!e.dataTransfer.types.includes('Files')) return;
   e.preventDefault();
-  e.dataTransfer.dropEffect = session ? 'none' : 'copy';
-  $('drop').hidden = !!session;
+  e.dataTransfer.dropEffect = 'copy';
+  $('drop').hidden = false;
 });
 addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').hidden = true; });
 addEventListener('drop', async e => {
+  if (!e.dataTransfer.types.includes('Files')) return;
   e.preventDefault();
   $('drop').hidden = true;
-  if (session) return;
   // A drop's file list is only readable synchronously. Capture every file and
   // start each optional handle request before the first await.
   const files = [...e.dataTransfer.files];
   const pending = [...e.dataTransfer.items].filter(item => item.kind === 'file')
     .map(item => item.getAsFileSystemHandle?.().catch(() => null));
   const handles = await Promise.all(pending);
-  if (handles.some(h => h?.kind === 'directory')) return notify('请拖入文件，暂不支持文件夹。');
   openFiles(files, handles);
 });
 
 if (window.launchQueue?.setConsumer) {
+  let launches = Promise.resolve();
   window.launchQueue.setConsumer(({files}) => {
     if (!files?.length) return;
-    fromHandles(files);
+    launches = launches.then(() => fromHandles(files)).catch(() => notify('无法打开桌面文件，请重新选择。'));
   });
 }
 

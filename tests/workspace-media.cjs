@@ -24,6 +24,7 @@ fs.writeFileSync(subtitle, '1\n00:00:00,100 --> 00:00:04,000\n海岸字幕\n');
   page.on('dialog', dialog => { prompts.push(dialog.message()); return dialog.dismiss(); });
   const ready = id => page.waitForSelector('#work:has(#editor[src="editors/' + id + '.html"]) #name:enabled');
   const pause = () => editor.locator('#video').evaluate(v => v.pause());
+  const tabs = page.locator('#tabs > .file-tab');
 
   async function drop(files) {
     // Use real File objects so no large media bytes have to be serialized in JavaScript.
@@ -45,9 +46,10 @@ fs.writeFileSync(subtitle, '1\n00:00:00,100 --> 00:00:04,000\n海岸字幕\n');
     await input.dispose();
   }
 
-  async function back() {
-    await page.click('#back');
+  async function closeOnlyTab() {
+    await page.click('#tabs > .file-tab.active .tab-close');
     await page.waitForSelector('#open');
+    assert.equal(await page.locator('#tabs > .file-tab').count(), 0);
   }
 
   async function save(name) {
@@ -67,11 +69,11 @@ fs.writeFileSync(subtitle, '1\n00:00:00,100 --> 00:00:04,000\n海岸字幕\n');
     await editor.locator('#info').filter({hasText:'180 × 320'}).waitFor();
     await editor.locator('#format').selectOption('PSD');
     const psd = await save('照片 - 副本.psd');
-    await back();
+    await closeOnlyTab();
     await page.setInputFiles('#pick',psd);
     await ready('pixel');
     assert.match(await editor.locator('#info').textContent(), /180 × 320/);
-    await back();
+    await closeOnlyTab();
 
     // A subtitle can be the first dropped item. The first video must still be primary.
     await drop([subtitle,movie,second]);
@@ -93,6 +95,13 @@ fs.writeFileSync(subtitle, '1\n00:00:00,100 --> 00:00:04,000\n海岸字幕\n');
     await editor.locator('#start').fill('0.4');
     await editor.locator('#end').fill('1.8');
     await page.locator('#state').filter({hasText:'有修改'}).waitFor();
+    assert.equal(await tabs.count(),1,'switching between player and clip editor should reuse its tab');
+    await page.click('#back');
+    await page.waitForSelector('#open');
+    await page.click('#tabs .tab-select');
+    await ready('cut');
+    assert.equal(await editor.locator('#end').inputValue(),'1.8');
+    assert.equal(prompts.length,0,'switching tabs should not discard the edit');
     await page.click('#switchTool');
     assert.equal(prompts.length,1,'switching tools must not silently discard an edit');
     assert.match(prompts[0], /未导出/);
@@ -105,11 +114,11 @@ fs.writeFileSync(subtitle, '1\n00:00:00,100 --> 00:00:04,000\n海岸字幕\n');
     await pause();
     assert.equal(await page.inputValue('#name'),'海岛.mp4');
     assert.equal(await editor.locator('#list li').count(),2);
-    await back();
+    await closeOnlyTab();
     await page.click('#recentTab');
     await page.locator('#recents button').filter({hasText:'海岛.mp4'}).click();
     await ready('play');
-    await back();
+    await closeOnlyTab();
 
     // Test the dedicated clip shortcut via the standard file-input fallback.
     await page.evaluate(() => Object.defineProperty(window,'showOpenFilePicker',{value:undefined}));
@@ -117,12 +126,49 @@ fs.writeFileSync(subtitle, '1\n00:00:00,100 --> 00:00:04,000\n海岸字幕\n');
     assert.equal(chooser.isMultiple(),false);
     await chooser.setFiles(movie);
     await ready('cut');
-    await back();
+    await closeOnlyTab();
     await drop([subtitle]);
     await page.locator('#toast').filter({hasText:'字幕'}).waitFor();
+
+    // Ordinary mixed drops use independent editors, including after a caption-only error.
     await drop([image,movie]);
-    await page.locator('#toast').filter({hasText:'多选'}).waitFor();
-    assert(await page.isVisible('#home'));
+    await ready('pixel');
+    assert.equal(await tabs.count(),2);
+    await editor.locator('#rotate').click();
+    await editor.locator('#info').filter({hasText:'180 × 320'}).waitFor();
+    await tabs.last().locator('.tab-select').click();
+    await ready('play');
+    assert.equal(await page.inputValue('#name'),'海岸.MP4');
+    const player = page.frames().find(f => f.url().endsWith('/play.html'));
+    const video = player.locator('#video');
+    await video.evaluate(async v => { v.muted = true; await v.play(); });
+    await tabs.first().locator('.tab-select').click();
+    await ready('pixel');
+    await player.waitForFunction(() => document.querySelector('#video').paused);
+    assert.match(await editor.locator('#info').textContent(),/180 × 320/);
+    await tabs.last().locator('.tab-close').click();
+    await editor.locator('#reset').click();
+    await page.locator('.file-tab.dirty').waitFor({state:'detached'});
+    await closeOnlyTab();
+
+    // The general opener creates one tab per video. The explicit player retains playlists.
+    await drop([movie,second]);
+    await ready('play');
+    assert.equal(await tabs.count(),2);
+    assert.equal(await editor.locator('#list li').count(),1);
+    await tabs.last().locator('.tab-select').click();
+    await ready('play');
+    assert.equal(await page.inputValue('#name'),'海岛.mp4');
+    assert.equal(await editor.locator('#list li').count(),1);
+    await tabs.first().locator('.tab-close').click();
+    await closeOnlyTab();
+    const [playlist] = await Promise.all([page.waitForEvent('filechooser'), page.click('[data-media=play]')]);
+    assert.equal(playlist.isMultiple(),true);
+    await playlist.setFiles([movie,second]);
+    await ready('play');
+    assert.equal(await tabs.count(),1);
+    assert.equal(await editor.locator('#list li').count(),2);
+    await closeOnlyTab();
     assert.equal(prompts.length,1);
     assert.deepEqual(errors,[]);
     console.log('PASS: PNG and PSD, MP4 playlist and captions, clip export, switch and reopen, mixed input');

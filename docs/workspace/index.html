@@ -55,6 +55,21 @@
       </symbol>
     </defs>
   </svg>
+  <div id="tabbar" hidden>
+    <div id="tabHome">
+      <button id="back" title="返回工作台，保留所有文件" aria-label="返回工作台">
+        <img src="mark.svg" width="23" height="23" alt=""><span>工作台</span>
+      </button>
+    </div>
+    <div id="tabs" role="group" aria-label="打开的文件"></div>
+    <button id="tabOpen" title="打开更多文件" aria-label="打开更多文件"><svg class="icon"><use href="#plus"/></svg></button>
+    <div id="tabMenu" hidden>
+      <button id="tabListButton" aria-label="查看全部打开的文件" aria-expanded="false" aria-controls="tabList" title="全部打开的文件">
+        <span id="tabCount"></span><svg class="icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div id="tabList" hidden></div>
+    </div>
+  </div>
   <div id="home">
     <header class="mast">
       <div class="wrap top">
@@ -74,7 +89,7 @@
         <p>文档、表格、演示、图片和视频，自动匹配工具</p>
         <div class="actions">
           <button class="primary" id="open"><svg class="icon"><use href="#folder"/></svg>打开本地文件<kbd id="shortcut">⌘ O</kbd></button>
-          <span>或将文件拖到这里</span>
+          <span>或拖入多个文件</span>
         </div>
       </section>
       <section class="new" aria-label="新建或打开文件">
@@ -105,7 +120,6 @@
   <input id="pick" type="file" hidden multiple>
   <div id="work" hidden>
     <header class="editbar">
-      <button id="back" aria-label="返回工作台" title="返回工作台"><svg class="icon"><use href="#arrow"/></svg><span>工作台</span></button>
       <svg id="fileIcon" class="paper"></svg>
       <input id="name" maxlength="150" aria-label="文件名" title="修改导出文件名" autocomplete="off" spellcheck="false">
       <span id="state" role="status"></span>
@@ -114,7 +128,7 @@
     </header>
     <div id="surface"></div>
   </div>
-  <div id="drop" hidden><svg class="icon"><use href="#folder"/></svg>松开鼠标，打开文件</div>
+  <div id="drop" hidden><svg class="icon"><use href="#folder"/></svg>松开即可在新标签中打开</div>
   <div id="toast" role="status" hidden></div>
   <dialog id="guide" aria-labelledby="guideTitle">
     <button class="round" aria-label="关闭"><svg class="icon"><use href="#close"/></svg></button>
@@ -129,7 +143,7 @@
       <button class="primary" id="prompt" hidden>安装轻重构</button>
     </div>
     <div id="tips">
-      <p>拖入文件即可打开。视频支持多选，也可以连同字幕一起拖入。点击顶部文件名可以修改导出名称。按 ⌘ S 或 Ctrl S 导出，关闭前请确认下载成功。</p>
+      <p>可以一次拖入多种文件，每个文件会在独立标签中打开。点击「工作台」可继续新建，点「＋」可追加文件。橙色圆点表示有修改未导出。选择「播放视频」可多选创建播放列表，或将视频和字幕一起拖入。点击顶部文件名可以修改导出名称。按 ⌘ S 或 Ctrl S 导出，关闭前请确认下载成功。</p>
       <dl>
         <dt>轻写 · DOC、DOCX、TXT、MD</dt><dd>可编辑段落、标题和基本文字格式。表格转为段落，不保留图片、批注和页眉。Markdown 按纯文本打开。旧版 Word 97–2003 DOC 仅提取正文，可能包含隐藏文字或修订。</dd>
         <dt>轻表 · XLSX、CSV、TSV</dt><dd>每张表最多 2,000 行、26 列。支持基础公式，不保留图表、合并和样式，日期可能显示为数字。</dd>
