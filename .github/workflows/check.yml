@@ -3,13 +3,16 @@ on:
   push:
     branches: ['**']
   pull_request:
+concurrency:
+  group: check-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   web:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - run: python3 scripts/build.py && git diff --exit-code -- docs
       - run: node --test tests/source.test.cjs tests/compound.test.cjs tests/doc.test.cjs tests/xls.test.cjs tests/ppt.test.cjs tests/office-zip.test.cjs
       - run: python3 tests/store_test.py
@@ -18,11 +21,20 @@ jobs:
       - run: python3 scripts/store.py --verify
   mac:
     runs-on: macos-15
-    strategy:
-      fail-fast: false
-      matrix:
-        tool: [LightClean, ClipHarbor, HarborSSH, ServerKeeper, VideoDock, LightBrowse]
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - run: ./scripts/test.sh
-        working-directory: mac/${{ matrix.tool }}
+      - uses: actions/checkout@v6
+      - name: Run all macOS native tool test suites
+        run: |
+          failed=0
+          for tool in LightClean ClipHarbor HarborSSH ServerKeeper VideoDock LightBrowse; do
+            echo "::group::Test mac/$tool"
+            if (cd "mac/$tool" && ./scripts/test.sh); then
+              echo "✓ $tool passed"
+            else
+              echo "::error::mac/$tool test suite failed"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$failed"
