@@ -1,7 +1,8 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), vm = require('node:vm');
-const read = vm.runInNewContext(fs.readFileSync('src/workspace/doc.js','utf8') + ';readLegacyDoc', {TextDecoder});
+const read = vm.runInNewContext(fs.readFileSync('src/workspace/compound.js','utf8') + '\n' +
+  fs.readFileSync('src/workspace/doc.js','utf8') + ';readLegacyDoc', {TextDecoder});
 
 // Synthetic CFB containing a normal WordDocument and a short 0Table mini-stream.
 // Two text pieces use different encodings. A trailing note is outside ccpText.

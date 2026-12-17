@@ -5,8 +5,8 @@ const web = ['http:', 'https:'].includes(location.protocol);
 const local = location.protocol === 'file:';
 const tools = {
   write: {name:'文档', kind:'文字文档', types:['docx','doc','txt','md'], example:'项目会议纪要', info:'标题、段落与列表'},
-  grid: {name:'表格', kind:'电子表格', types:['xlsx','csv','tsv'], example:'办公用品采购表', info:'单价计算与自动求和'},
-  slides: {name:'演示', kind:'演示文稿', types:['pptx'], example:'周末旅行计划', info:'多页提纲与放映'},
+  grid: {name:'表格', kind:'电子表格', types:['xlsx','xls','csv','tsv'], example:'办公用品采购表', info:'单价计算与自动求和'},
+  slides: {name:'演示', kind:'演示文稿', types:['pptx','ppt'], example:'周末旅行计划', info:'多页提纲与放映'},
   pixel: {kind:'图片', types:['png','jpg','jpeg','webp','psd']},
   cut: {kind:'视频剪辑', types:['mp4']},
   play: {kind:'视频', types:['mp4','webm','mov','m4v','mkv','ogv']}
@@ -15,7 +15,6 @@ const tools = {
 const format = new Map(Object.entries(tools).filter(([id]) => id !== 'cut')
   .flatMap(([id,t]) => t.types.map(ext => [ext,id])));
 const subtitles = ['srt','vtt'];
-const legacy = new Map([['xls','XLSX'], ['ppt','PPTX']]);
 const extension = name => name.slice(name.lastIndexOf('.') + 1).toLowerCase();
 const targetOrigin = local ? '*' : location.origin;
 let session = null, toastTimer;
@@ -220,7 +219,10 @@ function updateToolbar() {
   $('state').textContent = !ready ? '正在打开…' : dirty ? '有修改未导出' : saved ? '已请求下载'
     : id === 'play' ? '本机播放' : '本机编辑';
   const mediaLabel = {cut:'导出片段',pixel:'导出图片'}[id];
-  $('export').querySelector('span').textContent = mediaLabel || (mode === 'file' ? '导出副本' : '导出 ' + tools[id].types[0].toUpperCase());
+  const legacy = file && ['doc','xls','ppt'].includes(extension(file.name));
+  const output = tools[id].types[0].toUpperCase();
+  $('export').querySelector('span').textContent = mediaLabel || (legacy ? '导出 ' + output + ' 副本'
+    : mode === 'file' ? '导出副本' : '导出 ' + output);
   document.title = name + ' · 轻重构';
 }
 
@@ -413,7 +415,6 @@ async function openFiles(files, handles = [], preferred) {
   for (const [i,file] of files.entries()) {
     const ext = extension(file.name);
     if (handles[i]?.kind === 'directory') rejected.push('请拖入文件，暂不支持文件夹。');
-    else if (legacy.has(ext)) rejected.push('旧版 .'+ext+' 请先另存为 '+legacy.get(ext)+'。');
     else if (subtitles.includes(ext)) pending.push({file,handle:handles[i],id:'caption'});
     else if (!format.has(ext)) rejected.push('暂不支持「'+file.name+'」。');
     else if (preferred && !tools[preferred].types.includes(ext)) rejected.push('请选择 '+tools[preferred].types.join('、').toUpperCase()+' 文件。');

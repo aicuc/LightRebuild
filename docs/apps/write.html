@@ -225,7 +225,9 @@ function zip(parts,type,original){
       files.push(part.local);headers.push(dir);offset+=part.local.length;central+=dir.length;
       continue;
     }
-    const name=utf8.encode(path),data=utf8.encode(original?parts.get(path):'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+part);
+    const name=utf8.encode(path);
+    const data=!original&&part instanceof Uint8Array?part:
+      utf8.encode(original?parts.get(path):'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+part);
     function header(dir){
       const n=dir?46:30,bytes=new Uint8Array(n+name.length),view=new DataView(bytes.buffer);
       const s=(i,x)=>view.setUint16(i,x,true),l=(i,x)=>view.setUint32(i,x,true);
@@ -265,8 +267,10 @@ function officeFile(name,family,root,files,types){
   const mime='application/vnd.openxmlformats-officedocument.';
   files['_rels/.rels']=relations([['officeDocument',root]]);
   files['[Content_Types].xml']='<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+
-    Object.entries(types).map(([path,kind])=>`<Override PartName="/${path}" ContentType="${mime+kind}+xml"/>`).join('')+'</Types>';
-  download(zip(files,mime+family),name);
+    Object.entries(types).map(([path,kind])=>`<Override PartName="/${path}" ContentType="${kind.includes("/")?kind:mime+kind+"+xml"}"/>`).join('')+'</Types>';
+  const blob=zip(files,mime+family);
+  if(!name)return blob;
+  download(blob,name);
 }
 
 async function importDocx(file){

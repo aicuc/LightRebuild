@@ -70,7 +70,7 @@ function download(blob, name) {
   const ext = isMedia ? name.split('.').pop() : extension;
   const main = name.endsWith('.' + ext);
   if (main) {
-    const stem = session.name.replace(/\.(docx|doc|xlsx|pptx|txt|md|csv|tsv|html|png|jpe?g|webp|psd|mp4)$/i, '')
+    const stem = session.name.replace(/\.(docx?|xlsx?|pptx?|txt|md|csv|tsv|html|png|jpe?g|webp|psd|mp4)$/i, '')
       .replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim() || '未命名';
     const suffix = tool === 'cut' ? ' - 片段' : session.imported ? ' - 副本' : '';
     name = stem + suffix + '.' + ext;
@@ -109,6 +109,10 @@ async function openEditor({mode, file, files, name}) {
     if (mode === 'file') {
       if (isMedia) {
         await mediaEditor.open(file, files);
+      } else if (tool === 'grid' && /\.xls$/i.test(file.name)) {
+        await importLegacyXls(file);
+      } else if (tool === 'slides' && /\.ppt$/i.test(file.name)) {
+        await importLegacyPpt(file);
       } else if (tool === 'write' && /\.doc$/i.test(file.name)) {
         paper.innerText = await readLegacyDoc(file);
         document.querySelector('main > .noPrint').textContent =

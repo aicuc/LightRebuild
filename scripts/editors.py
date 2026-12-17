@@ -23,10 +23,13 @@ def build_editors(src: Path, output: Path):
         if not script.startswith(prelude):
             raise ValueError(f'Outdated {tool} app: build the standalone tools first')
         app = script[len(prelude):].split('</script>')[0]
-        if tool == 'write':
-            app += '\n' + (src / 'workspace' / 'doc.js').read_text()
-        if tool == 'slides':
-            app += '\n' + (src / 'workspace' / 'layout.js').read_text()
+        if tool not in media:
+            legacy = {'write': 'doc.js', 'grid': 'xls.js', 'slides': 'ppt.js'}
+            modules = ['compound.js', legacy[tool]]
+            if tool == 'slides':
+                modules.insert(1, 'layout.js')
+            for module in modules:
+                app += '\n' + (src / 'workspace' / module).read_text()
         (dest / f'{tool}.js').write_text("'use strict';\n" + app.rstrip() + '\n')
 
         head, body = markup.split('<header>')

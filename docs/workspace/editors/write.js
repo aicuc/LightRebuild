@@ -148,7 +148,9 @@ function zip(parts,type,original){
       files.push(part.local);headers.push(dir);offset+=part.local.length;central+=dir.length;
       continue;
     }
-    const name=utf8.encode(path),data=utf8.encode(original?parts.get(path):'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+part);
+    const name=utf8.encode(path);
+    const data=!original&&part instanceof Uint8Array?part:
+      utf8.encode(original?parts.get(path):'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+part);
     function header(dir){
       const n=dir?46:30,bytes=new Uint8Array(n+name.length),view=new DataView(bytes.buffer);
       const s=(i,x)=>view.setUint16(i,x,true),l=(i,x)=>view.setUint32(i,x,true);
@@ -188,8 +190,10 @@ function officeFile(name,family,root,files,types){
   const mime='application/vnd.openxmlformats-officedocument.';
   files['_rels/.rels']=relations([['officeDocument',root]]);
   files['[Content_Types].xml']='<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+
-    Object.entries(types).map(([path,kind])=>`<Override PartName="/${path}" ContentType="${mime+kind}+xml"/>`).join('')+'</Types>';
-  download(zip(files,mime+family),name);
+    Object.entries(types).map(([path,kind])=>`<Override PartName="/${path}" ContentType="${kind.includes("/")?kind:mime+kind+"+xml"}"/>`).join('')+'</Types>';
+  const blob=zip(files,mime+family);
+  if(!name)return blob;
+  download(blob,name);
 }
 
 async function importDocx(file){
@@ -261,6 +265,104 @@ $('docx').onclick=()=>{
 
 'use strict';
 
+// MS-CFB, sections 2.2–2.6. Read only named streams directly under the root.
+// Never descend into embedded documents, instantiate objects or run macros.
+async function readCompoundFile(file, message = '旧版 Office 文件结构损坏或格式不受支持。') {
+  function check(ok) { if (!ok) throw Error(message); }
+  if (file.size > 64 * 1024 * 1024) throw Error('旧版 Office 文件最大支持 64 MiB。');
+  const source = new Uint8Array(await file.arrayBuffer());
+  const u16 = (b,p) => b[p] + b[p+1]*256;
+  const u32 = (b,p) => u16(b,p) + u16(b,p+2)*65536;
+  const end = 0xfffffffe, free = 0xffffffff;
+  check(u32(source,0) === 0xe011cfd0 && u32(source,4) === 0xe11ab1a1);
+  const version = u16(source,26), sectorSize = 2 ** u16(source,30);
+  check((version === 3 && sectorSize === 512) || (version === 4 && sectorSize === 4096));
+  check(u16(source,28) === 0xfffe && u16(source,32) === 6 && u32(source,56) === 4096);
+  check(source.length % sectorSize === 0);
+  const sectors = source.subarray(sectorSize), total = sectors.length / sectorSize;
+  function block(bytes,index,size) {
+    check(Number.isInteger(index) && (index+1)*size <= bytes.length);
+    return bytes.subarray(index*size, (index+1)*size);
+  }
+
+  // The first 109 FAT sector numbers fit in the header. Presentations with
+  // larger images may use multiple extra DIFAT sectors linked by their last word.
+  const count = u32(source,44), extra = u32(source,72);
+  check(count > 0 && count + extra <= total && count*sectorSize >= total*4);
+  const fat = new Uint8Array(count*sectorSize), reserved = new Set();
+  function tableBlock(id) {
+    check(!reserved.has(id));
+    reserved.add(id);
+    return block(sectors,id,sectorSize);
+  }
+  let written = 0, next = u32(source,68);
+  function addFat(list) {
+    for (let p=0; p<list.length && written<count; p+=4) {
+      fat.set(tableBlock(u32(list,p)), written++ * sectorSize);
+    }
+  }
+  addFat(source.subarray(76,512));
+  for (let i=0; i<extra; i++) {
+    const list = tableBlock(next);
+    addFat(list.subarray(0,sectorSize-4));
+    next = u32(list,sectorSize-4);
+  }
+  check(written === count && (!extra || next === end));
+
+  function chain(index, length, bytes = sectors, links = fat, size = sectorSize) {
+    const ids = [], seen = new Set();
+    const limit = length ?? bytes.length;
+    check(limit <= bytes.length);
+    while (index !== end) {
+      check(index < bytes.length/size && (index+1)*4 <= links.length);
+      check(!seen.has(index) && ids.length*size < limit && (bytes !== sectors || !reserved.has(index)));
+      seen.add(index);
+      ids.push(index);
+      index = u32(links,4*index);
+    }
+    if (length !== undefined) check(ids.length === Math.ceil(length/size));
+    const data = new Uint8Array(ids.length*size);
+    ids.forEach((id,i) => data.set(block(bytes,id,size),i*size));
+    return data.subarray(0,length);
+  }
+
+  const dir = chain(u32(source,48),version === 4 ? u32(source,40)*sectorSize : undefined);
+  check(dir[66] === 5);
+  const wide = new TextDecoder('utf-16le', {fatal:true, ignoreBOM:true});
+  const entries = new Map(), ids = [u32(dir,76)], seen = new Set();
+  while (ids.length) {
+    const id = ids.pop();
+    if (id === free) continue;
+    check(id > 0 && !seen.has(id) && seen.size < 16384);
+    seen.add(id);
+    const entry = block(dir,id,128);
+    ids.push(u32(entry,68),u32(entry,72));
+    if (entry[66] !== 2) continue;
+    const len = u16(entry,64);
+    check(len >= 2 && len <= 64 && len % 2 === 0 && u16(entry,len-2) === 0);
+    const key = wide.decode(entry.subarray(0,len-2)).toLowerCase();
+    check(!entries.has(key));
+    entries.set(key,entry);
+  }
+  function length(entry) {
+    check(version === 3 || !u32(entry,124));
+    return u32(entry,120);
+  }
+  let mini, miniFat;
+  return name => {
+    const entry = entries.get(name.toLowerCase());
+    if (!entry) return null;
+    const size = length(entry), first = u32(entry,116);
+    if (!size) return new Uint8Array();
+    if (size >= 4096) return chain(first,size);
+    mini ??= chain(u32(dir,116),length(dir));
+    miniFat ??= chain(u32(source,60),u32(source,64)*sectorSize);
+    return chain(first,size,mini,miniFat,64);
+  };
+}
+
+'use strict';
+
 // Read only the two streams needed for the main story of Word 97–2003 files.
 // No object activation, formatting, macro execution, or scanning of stale sectors.
 // https://learn.microsoft.com/openspecs/office_file_formats/ms-doc/01d5d8c4-cf9c-4ef9-80fd-439e763cfe01
@@ -268,78 +370,18 @@ async function readLegacyDoc(file) {
   const unsupported = '无法读取此旧版 DOC，请用原软件另存为 DOCX。';
   function check(ok, message = unsupported) { if (!ok) throw Error(message); }
   check(file.size <= 6 * 1024 * 1024, '旧版 DOC 最大支持 6 MiB。请先另存为 DOCX。');
-  const source = new Uint8Array(await file.arrayBuffer());
+  const stream = await readCompoundFile(file, unsupported);
   const wide = new TextDecoder('utf-16le', {fatal:true, ignoreBOM:true});
   const narrow = new TextDecoder('windows-1252');
   const u16 = (b,p) => b[p] + b[p+1]*256;
   const u32 = (b,p) => u16(b,p) + u16(b,p+2)*65536;
-  const end = 0xfffffffe;
-  check(u32(source,0) === 0xe011cfd0 && u32(source,4) === 0xe11ab1a1);
-  const sectorSize = 2 ** u16(source,30);
-  check(u16(source,28) === 0xfffe && [512,4096].includes(sectorSize) && u16(source,32) === 6);
-  check(source.length % sectorSize === 0 && u32(source,56) === 4096);
-  const sectors = source.subarray(sectorSize);
-  function block(bytes,index,size) {
-    check(Number.isInteger(index) && (index+1)*size <= bytes.length);
-    return bytes.subarray(index*size, (index+1)*size);
-  }
-
-  // Within the size budget, ordinary documents fit the header's 109 FAT slots.
-  const count = u32(source,44);
-  check(count > 0 && count <= 109 && !u32(source,72));
-  const fat = new Uint8Array(count*sectorSize);
-  for (let i=0; i<count; i++) {
-    fat.set(block(sectors,u32(source,76+4*i),sectorSize), i*sectorSize);
-  }
-  function chain(index, length, bytes = sectors, links = fat, size = sectorSize) {
-    const parts = [], seen = new Set();
-    const limit = length ?? bytes.length;
-    check(limit <= bytes.length);
-    while (index !== end) {
-      check(!seen.has(index) && parts.length*size < limit && (index+1)*4 <= links.length);
-      seen.add(index);
-      parts.push(block(bytes,index,size));
-      index = u32(links,4*index);
-    }
-    if (length !== undefined) check(parts.length === Math.ceil(length/size));
-    const data = new Uint8Array(parts.length*size);
-    parts.forEach((part,i) => data.set(part,i*size));
-    return data.subarray(0,length);
-  }
-
-  // Only inspect direct children of the root. Embedded documents have their own
-  // storage trees and may also have streams named WordDocument or 1Table.
-  const dir = chain(u32(source,48));
-  check(dir[66] === 5);
-  const entries = new Map(), ids = [u32(dir,76)], seen = new Set();
-  while (ids.length) {
-    const id = ids.pop();
-    if (id === 0xffffffff) continue;
-    check(id > 0 && !seen.has(id));
-    seen.add(id);
-    const entry = block(dir,id,128);
-    ids.push(u32(entry,68),u32(entry,72));
-    if (entry[66] !== 2) continue;
-    const len = u16(entry,64);
-    check(len >= 2 && len <= 64 && len % 2 === 0);
-    entries.set(wide.decode(entry.subarray(0,len-2)),entry);
-  }
-  let mini, miniFat;
-  function stream(name) {
-    const entry = entries.get(name);
-    check(entry);
-    const size = u32(entry,120), first = u32(entry,116);
-    if (size >= 4096) return chain(first,size);
-    mini ??= chain(u32(dir,116),u32(dir,120));
-    miniFat ??= chain(u32(source,60),u32(source,64)*sectorSize);
-    return chain(first,size,mini,miniFat,64);
-  }
-
   const word = stream('WordDocument');
+  check(word);
   const flags = u16(word,10);
   check(u16(word,0) === 0xa5ec && u16(word,2) >= 0xc1 && u16(word,32) === 14 && u16(word,62) === 22);
   check(!(flags & 0x8100), '无法打开加密的 DOC。请先解密并另存为 DOCX。');
   const table = stream(flags & 0x200 ? '1Table' : '0Table');
+  check(table);
   const chars = u32(word,76), start = u32(word,418), stop = start + u32(word,422);
   check(chars <= 1000000 && stop <= table.length && start < stop);
   let pos = start;

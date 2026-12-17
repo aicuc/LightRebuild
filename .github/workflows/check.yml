@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/build.py && git diff --exit-code -- docs
-      - run: node --test tests/source.test.cjs tests/doc.test.cjs tests/office-zip.test.cjs
+      - run: node --test tests/source.test.cjs tests/compound.test.cjs tests/doc.test.cjs tests/xls.test.cjs tests/ppt.test.cjs tests/office-zip.test.cjs
       - run: python3 tests/store_test.py
       - run: python3 tests/workspace_test.py
       - run: python3 scripts/package-web.py --verify-pages

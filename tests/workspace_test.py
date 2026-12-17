@@ -26,7 +26,7 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(handler['action'], manifest['start_url'])
         self.assertEqual(handler['launch_type'], 'single-client')
         self.assertEqual({ext for group in handler['accept'].values() for ext in group},
-                         {'.doc', '.docx', '.xlsx', '.pptx', '.txt', '.md', '.csv', '.tsv',
+                         {'.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.txt', '.md', '.csv', '.tsv',
                           '.png', '.jpg', '.jpeg', '.webp', '.psd',
                           '.mp4', '.m4v', '.webm', '.mov', '.mkv', '.ogv', '.srt', '.vtt'})
         for icon in manifest['icons']:

@@ -28,14 +28,17 @@ test('PPTX edits reuse unchanged ZIP records, including stream descriptors',asyn
   const text='<slide>修改 &amp; 测试</slide>';
   const edited=read.repack(new Map([[slide,text]]));
   assert.equal(new TextDecoder().decode(await (await unpack(edited)).bytes(slide)),text);
-  python(make+`
-before = zipfile.ZipFile(io.BytesIO(out.getvalue()))
+  // Compare with the actual input. Regenerating the ZIP changes its timestamps.
+  python(`
+import io, sys, zipfile
+out = io.BytesIO(sys.stdin.buffer.read(${source.size}))
+before = zipfile.ZipFile(out)
 after = zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read()))
 assert before.namelist() == after.namelist() and not after.testzip()
 assert after.read('ppt/slides/slide1.xml').decode() == '${text}'
 # Compare local headers, compressed data and data descriptors byte for byte.
 assert out.getvalue()[before.infolist()[1].header_offset:before.start_dir] == after.fp.getvalue()[after.infolist()[1].header_offset:after.start_dir]
-`,Buffer.from(await edited.arrayBuffer()));
+`,Buffer.from(await new Blob([source,edited]).arrayBuffer()));
 });
 test('reject duplicate names, damaged offsets, ZIP64, encryption and invalid CRC',async()=>{
   const data=Buffer.from(await zip({a:'ABC',b:'DEF'}).arrayBuffer());
