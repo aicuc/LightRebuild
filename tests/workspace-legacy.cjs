@@ -32,8 +32,7 @@ const fixture = action => execFileSync(process.env.PYTHON || 'python3',['tests/l
       window.pickers = 0;
       window.showSaveFilePicker = () => { pickers++; throw Error('unexpected picker'); };
       Object.defineProperty(window,'launchQueue',{value:{setConsumer(consume) {
-        window.launchPpt = bytes => {
-          const name = 'editable.ppt';
+        window.launchLegacy = (bytes,name) => {
           window.original = new File([bytes],name);
           window.writes = 0;
           consume({files:[{name,kind:'file',getFile:async () => original,
@@ -86,13 +85,41 @@ const fixture = action => execFileSync(process.env.PYTHON || 'python3',['tests/l
       await page.locator('#toast').filter({hasText:/损坏|不支持|不受支持|无法/}).waitFor();
       assert.equal(await page.locator('.file-tab').count(),2);
     }
-    // Native .ppt writes are limited to safe edits. Verify both the actual
+    // Native Office writes are limited to safe edits. Verify both the actual
     // file and a LibreOffice conversion instead of trusting the status text.
     const prompts = [];
     page.on('dialog',d => { prompts.push(d.message()); return d.dismiss(); });
-    await page.evaluate(data => window.launchPpt(data),new Uint8Array(originals[1]));
-    await select('editable.ppt');
+    const launch = async ext => {
+      const name = 'editable.'+ext;
+      await page.evaluate(([bytes,n])=>window.launchLegacy(bytes,n),
+        [new Uint8Array(fs.readFileSync(path.join(dir,'sample.'+ext))),name]);
+      await select(name);
+    };
     const readBack = async () => Buffer.from(await page.evaluate(async () => new Uint8Array(await original.arrayBuffer())));
+    for (const ext of ['doc','xls']) {
+      await launch(ext);
+      const field = ext==='doc' ? editor.locator('#paper') : cell('A2');
+      await field.fill(ext==='doc' ? '中文正文修改后' : '铅笔新名称');
+      await field.press('Control+s');
+      await page.waitForFunction(()=>writes===1);
+      await page.locator('#state').filter({hasText:'已保存'}).waitFor();
+      await (ext==='doc' ? field : cell('B2')).fill(ext==='doc' ? '中文正文修改后再次保存' : '20');
+      await page.click('#saveFile');
+      await page.waitForFunction(()=>writes===2);
+      const result = await readBack();
+      assert.equal(result.subarray(0,8).toString('hex'),'d0cf11e0a1b11ae1');
+      fs.writeFileSync(path.join(dir,'edited.'+ext),result);
+      if (ext==='xls') {
+        await cell('D2').fill('123');
+        await page.click('#saveFile');
+        await page.locator('#toast').filter({hasText:'另存为 XLSX'}).waitFor();
+        assert.equal(await page.evaluate(()=>writes),2);
+        assert.deepEqual(await readBack(),result);
+        await page.waitForSelector('.file-tab.active.dirty');
+      }
+    }
+    fixture('check-write');
+    await launch('ppt');
     await editor.locator('.slide-thumb').last().click();
     assert.equal(await runs.last().innerText(),'谢谢观看');
     await runs.last().fill('谢谢观看测试姓名');

@@ -14,7 +14,7 @@ function saveTarget(tab) {
   const format = tab.id === 'pixel' ? tab.imageFormat || source :
     ['txt','md','csv','tsv'].includes(source) ? source : tools[tab.id].types[0];
   const original = file && tab.handles.find(h => h?.name === file.name);
-  const compatible = source === 'ppt' ? tab.legacyWrite :
+  const compatible = ['doc','xls','ppt'].includes(source) ? tab.legacyWrite :
     tab.id === 'pixel' ? ['jpeg','png','webp'].includes(source) && !tab.animated :
     source === format && !['play','cut'].includes(tab.id);
   const handle = original?.createWritable && compatible ? original : null;

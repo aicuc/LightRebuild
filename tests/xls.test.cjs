@@ -136,3 +136,30 @@ test('malformed, encrypted, unsupported or oversized XLS never replaces the open
     assert.equal(run('raw(0,0)'), '项目');
   }
 });
+
+test('XLS native writes isolate shared strings, fill gaps and preserve other sheets',async()=>{
+  const {open,run}=editor();
+  const sample=book([
+    {name:'S',cells:[record(0x208,word(0),word(0),word(3),Buffer.alloc(10)),
+      record(0xfd,cell(0,0),long(0)),record(0xfd,cell(0,2),long(0))]},
+    {name:'T',cells:[record(0xfd,cell(0,0),long(0))]}
+  ],record(0xfc,long(3),long(1),text('相同')));
+  await open({Workbook:sample});
+  run('commit(0,0,[["新文字","23"]]);keepSheet()');
+  const out=run('rewriteLegacyXls(Uint8Array.from(['+Array.from(sample)+']),workbook)');
+  await open({Workbook:out});
+  assert.equal(run('raw(0,0)'),'新文字');
+  assert.equal(run('raw(0,1)'),'23');
+  assert.equal(run('raw(0,2)'),'相同');
+  assert.equal(run('workbook[1].rows[0][0]'),'相同');
+});
+
+test('XLS refuses protected sheets or unsupported formula edits',async()=>{
+  for (const locked of [true,false]) {
+    const {open,run}=editor();
+    const sample=book([{name:'S',cells:[record(0x12,word(+locked)),record(0x203,cell(0,0),f64(8))]}]);
+    await open({Workbook:sample});
+    run(locked ? 'commit(0,0,[["9"]])' : 'commit(0,0,[["=2+2"]])');
+    assert.throws(()=>run('rewriteLegacyXls(Uint8Array.from(['+Array.from(sample)+']),workbook)'));
+  }
+});

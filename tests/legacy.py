@@ -39,10 +39,23 @@ if sys.argv[1] == 'make':
         slide.shapes.add_picture('src/workspace/icon-128.png', Inches(10.25), Inches(1.5), width=Inches(1.7))
         slide.notes_slide.notes_text_frame.text = '仅备注不展示'
     slides.save(dest/'sample.pptx')
-    for name, fmt in [('sample.xlsx', 'xls:MS Excel 97'), ('sample.pptx', 'ppt:MS PowerPoint 97')]:
+    (dest/'sample.txt').write_text('原始文档内容')
+    for name, fmt in [('sample.txt', 'doc:MS Word 97'), ('sample.xlsx', 'xls:MS Excel 97'), ('sample.pptx', 'ppt:MS PowerPoint 97')]:
         subprocess.run([os.environ.get('SOFFICE', 'soffice'), '-env:UserInstallation=' + (dest/'profile').as_uri(),
                         '--headless', '--convert-to', fmt, '--outdir', dest, dest/name], check=True, timeout=90)
-        assert (dest/name[:-1]).read_bytes().startswith(bytes.fromhex('d0cf11e0a1b11ae1'))
+        assert (dest/('sample.' + fmt.split(':')[0])).read_bytes().startswith(bytes.fromhex('d0cf11e0a1b11ae1'))
+elif sys.argv[1] == 'check-write':
+    for fmt, name in [('txt:Text', 'edited.doc'), ('xlsx', 'edited.xls')]:
+        subprocess.run([os.environ.get('SOFFICE', 'soffice'), '-env:UserInstallation=' + (dest/'profile').as_uri(),
+                        '--headless', '--convert-to', fmt, '--outdir', dest, dest/name], check=True, timeout=90)
+    assert (dest/'edited.txt').read_text(encoding='utf-8-sig').strip() == '中文正文修改后再次保存'
+    book = load_workbook(dest/'edited.xlsx')
+    assert book.sheetnames == ['采购', '清单']
+    assert book.active['A2'].value == '铅笔新名称' and book.active['B2'].value == 20
+    assert book.active['D2'].value == '=B2*C2' and book.active['D4'].value == '=SUM(D2:D3)'
+    assert book['清单']['C1'].value == -87.25
+    assert load_workbook(dest/'edited.xlsx', data_only=True).active['D4'].value == 52.5
+    print('PASS DOC text and XLS values, formulas, totals and second sheet')
 elif sys.argv[1] == 'check-ppt':
     subprocess.run([os.environ.get('SOFFICE', 'soffice'), '-env:UserInstallation=' + (dest/'profile').as_uri(),
                     '--headless', '--convert-to', 'pptx', '--outdir', dest, dest/'edited.ppt'], check=True, timeout=90)

@@ -517,15 +517,19 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
     return chain(first,size,mini,miniFat,64);
   }
 
-  // A narrow write path for PowerPoint 97–2003. Reuse the original sectors
-  // for the two edited streams. Keep the directory tree and unrelated data
+  // Rewrite one main stream and optionally one fixed-size companion stream.
+  // Keep the directory tree and unrelated data
   // intact, and never mutate the source used by subsequent saves and undo.
   read.repack = changes => {
-    const doc = entries.get('powerpoint document'), user = entries.get('current user');
-    const documentBytes = changes.get('PowerPoint Document'), current = changes.get('Current User');
+    const word = changes.has('WordDocument'), excel = changes.has('Workbook') || changes.has('Book');
+    const primary = word ? 'WordDocument' : excel ? (changes.has('Workbook') ? 'Workbook' : 'Book') : 'PowerPoint Document';
+    const secondary = word ? (changes.has('1Table') ? '1Table' : '0Table') : 'Current User';
+    const doc = entries.get(primary.toLowerCase()), user = entries.get(secondary.toLowerCase());
+    const documentBytes = changes.get(primary), current = changes.get(secondary);
     const bytes = value => ArrayBuffer.isView(value) && value.BYTES_PER_ELEMENT === 1;
-    check(doc && user && bytes(documentBytes) && changes.size === (current ? 2 : 1));
-    check(length(doc) >= 4096 && documentBytes.length >= 4096 && length(user) > 0 && length(user) < 4096);
+    check(doc && bytes(documentBytes) && changes.size === (current ? 2 : 1));
+    check(documentBytes.length >= 4096 && (excel ? !current && length(doc)>0 : (word || length(doc)>=4096) && user));
+    if (!excel && !word) check(length(user)>0 && length(user)<4096);
     check(!current || (bytes(current) && current.length === length(user)));
     check(!Array.from(entries.keys()).some(name => /digitalsignature|encryptedpackage/.test(name)));
 
@@ -538,7 +542,7 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
     const regular = (start,len) => chainIds(start,len,sectors,fat,sectorSize,used);
     const directory = regular(u32(source,48),dir.length);
     const root = regular(u32(dir,116),length(dir));
-    regular(u32(source,60),u32(source,64)*sectorSize);
+    const miniLinks = regular(u32(source,60),u32(source,64)*sectorSize);
     check(length(dir)%64 === 0 && !u32(dir,124));
     mini ??= chain(u32(dir,116),length(dir));
     miniFat ??= chain(u32(source,60),u32(source,64)*sectorSize);
@@ -557,12 +561,20 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
     }
 
     const tables = fatIds.slice(), tableSet = new Set(tables);
-    for (const id of reserved) check(u32(fat,4*id) === (tableSet.has(id) ? 0xfffffffd : 0xfffffffc));
+    // macOS textutil writes ENDOFCHAIN for its sole FAT sector and
+    // zero-fills an unused mini-FAT. Normalize only that empty variant.
+    const emptyMini = word && count===1 && !extra && !usedMini.size &&
+      miniFat.length===sectorSize && miniFat.every(b=>!b) && u32(fat,4*tables[0])===end;
+    if (!emptyMini) for (const id of reserved) check(u32(fat,4*id) === (tableSet.has(id) ? 0xfffffffd : 0xfffffffc));
     for (let id=0; id<count*perFat; id++) check(used.has(id) || u32(fat,4*id) === free);
-    for (let id=0; id<miniFat.length/4; id++) check(usedMini.has(id) || u32(miniFat,4*id) === free);
+    if (!emptyMini) for (let id=0; id<miniFat.length/4; id++) check(usedMini.has(id) || u32(miniFat,4*id) === free);
 
     // Allocate only at EOF. If the last FAT fills up, appended FAT sectors
     // also need an entry each. Do not try to move or enlarge a DIFAT chain.
+    // A small Office document can outgrow its mini chain. Writers can use
+    // zero padding after EOF, so promote it to a regular stream.
+    const promoted = length(doc)<4096 ? documentIds : [];
+    if (promoted.length) documentIds = [];
     const needed = Math.ceil(documentBytes.length/sectorSize);
     const append = Math.max(0,needed-documentIds.length);
     const moreFat = Math.max(0,Math.ceil((total+append-count*perFat)/(perFat-1)));
@@ -575,6 +587,10 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
     const put = (at,value) => view.setUint32(at,value,true);
     const start = id => (id+1)*sectorSize;
     const link = (id,value) => put(start(tables[Math.floor(id/perFat)]) + 4*(id%perFat),value);
+    if (emptyMini) {
+      link(tables[0],0xfffffffd);
+      out.fill(255,start(miniLinks[0]),start(miniLinks[0]+1));
+    }
     for (let i=0; i<moreFat; i++) {
       const id = total+append+i;
       check(u32(source,76+4*tables.length) === free);
@@ -593,10 +609,22 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
       if (i < needed) out.set(documentBytes.subarray(i*sectorSize,(i+1)*sectorSize),pos);
     }
     const address = (ids,offset) => start(ids[Math.floor(offset/sectorSize)]) + offset%sectorSize;
-    put(address(directory,doc.byteOffset-dir.byteOffset+120),documentBytes.length);
-    if (current) currentIds.forEach((id,i) =>
-      out.set(current.subarray(i*64,(i+1)*64),address(root,id*64)));
-    return new Blob([out],{type:'application/vnd.ms-powerpoint'});
+    const entryOffset = doc.byteOffset-dir.byteOffset;
+    if (promoted.length) {
+      for (const id of promoted) {
+        put(address(miniLinks,4*id),free);
+        const at = address(root,id*64);
+        out.fill(0,at,at+64);
+      }
+      put(address(directory,entryOffset+116),documentIds[0]);
+    }
+    put(address(directory,entryOffset+120),documentBytes.length);
+    if (current) {
+      const small = current.length<4096, size = small ? 64 : sectorSize;
+      currentIds.forEach((id,i) =>
+        out.set(current.subarray(i*size,(i+1)*size),small ? address(root,id*64) : start(id)));
+    }
+    return new Blob([out],{type:word ? 'application/msword' : excel ? 'application/vnd.ms-excel' : 'application/vnd.ms-powerpoint'});
   };
   return read;
 }
@@ -618,13 +646,13 @@ async function importLegacyXls(file) {
     throw e;
   }
   if (!newBook(result.sheets)) return;
-  let note = '已导入 XLS 数据，可编辑并导出 XLSX 副本。样式、图表和宏不保留，日期可能显示为序号。';
+  let note = '已导入 XLS 数据，普通单元格可直接保存。另存为 XLSX 时不保留样式、图表和宏，日期可能显示为序号。';
   if (result.cached) note += result.cached + ' 个公式仅保留缓存结果，无结果时留空。';
   if (result.hidden) note += '隐藏的工作表已显示。';
   say(note);
 }
 
-function parseLegacyXls(bytes) {
+function parseLegacyXls(bytes, metadata) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const u16 = (v, i) => v.getUint16(i, true), u32 = (v, i) => v.getUint32(i, true);
   const check = ok => ensure(ok, 'XLS 数据损坏或格式不受支持，请另存为 XLSX。');
@@ -660,6 +688,7 @@ function parseLegacyXls(bytes) {
       i += short ? 1 : 2;
       const flags = data.getUint8(i++);
       let wide = flags & 1, extra = 0, s = '';
+      if (metadata && flags & 12) metadata.rich = true;
       if (flags & 8) { extra += 4 * u16(data, i); i += 2; }
       if (flags & 4) { extra += u32(data, i); i += 4; }
       while (n) {
@@ -696,6 +725,7 @@ function parseLegacyXls(bytes) {
       for (let i = 0; i < count; i++) strings.push(read());
     }
   }
+  if (metadata) Object.assign(metadata,{bounds,strings});
   const offsets = bounds.map(s => s.offset).sort((a,b) => a-b);
   offsets.push(bytes.length);
   offsets.forEach((n, i) => check(n >= pos && (!i || n > offsets[i-1])));
@@ -854,4 +884,209 @@ function xlsFormula(tokens, baseRow, baseCol) {
   if (p !== tokens.byteLength || stack.length !== 1) return;
   const expr = stack[0].replace(/^\((.*)\)$/, '$1');
   if (safeFormula(expr) && !expr.replace(/(SUM|AVERAGE|MIN|MAX)\([A-Z]\d+:[A-Z]\d+\)/g, '').includes(':')) return expr;
+}
+
+// Read and serialize an immutable snapshot. The user can switch sheets or
+// keep typing while the original file is being read.
+async function saveLegacyXls(file,book) {
+  try {
+    const snapshot = book.map(({name,rows})=>({name,rows:rows.map(row=>row?.slice())}));
+    const stream = await readCompoundFile(file);
+    const workbookBytes = stream('Workbook');
+    const name = workbookBytes ? 'Workbook' : 'Book';
+    const result = rewriteLegacyXls(workbookBytes || stream(name),snapshot);
+    if (!result) return file;
+    const blob = stream.repack(new Map([[name,result]]));
+    const reopened = parseLegacyXls((await readCompoundFile(blob))(name));
+    return xlsEdits(reopened.sheets,snapshot).every(changes=>!changes.size) ? blob : null;
+  } catch { return null; }
+}
+
+function xlsEdits(before,after) {
+  ensure(before.length===after.length);
+  return before.map((sheet,i)=>{
+    ensure(sheet.name===after[i].name);
+    const a=sheet.rows, b=after[i].rows, changes=new Map();
+    for (let r=0;r<Math.max(a.length,b.length);r++) {
+      for (let c=0;c<Math.max(a[r]?.length||0,b[r]?.length||0);c++) {
+        const prev=a[r]?.[c]??'', value=b[r]?.[c]??'';
+        if (prev!==value) {
+          ensure(c<26 && r<MAX && !value.startsWith('='));
+          changes.set(r*256+c,value);
+        }
+      }
+    }
+    return changes;
+  });
+}
+
+// BIFF8. Preserve XF indexes, formula tokens and all unrelated records.
+// Rebuild the shared string table for plain strings so editing one occurrence
+// cannot modify another cell. INDEX/DBCELL and ExtSST are optional caches.
+function rewriteLegacyXls(bytes,book) {
+  const meta={}, {sheets}=parseLegacyXls(bytes,meta), edits=xlsEdits(sheets,book);
+  if (edits.every(m=>!m.size)) return null;
+  const {bounds,strings}=meta;
+  ensure(bounds.every(b=>!b.type) && !meta.rich);
+  const view=b=>new DataView(b.buffer,b.byteOffset,b.length);
+  const u16=(b,i)=>view(b).getUint16(i,true), u32=(b,i)=>view(b).getUint32(i,true);
+  const put=(b,i,v)=>view(b).setUint32(i,v,true), word=(b,i,v)=>view(b).setUint16(i,v,true);
+  function record(id,n) {
+    const b=new Uint8Array(n+4);
+    word(b,0,id); word(b,2,n);
+    return b;
+  }
+  function* records(start,end) {
+    for (let i=start;i<end;) {
+      const n=u16(bytes,i+2)+4;
+      ensure(n<=8228 && i+n<=end);
+      yield bytes.subarray(i,i+n);
+      i+=n;
+    }
+  }
+  const pool=new Map();
+  let refs=0, textSize=0;
+  function label(s) {
+    if (!pool.has(s)) {
+      ensure(s.length<=4100 && pool.size<100000 && (textSize+=s.length)<=16*1024*1024);
+      pool.set(s,pool.size);
+    }
+    refs++;
+    return pool.get(s);
+  }
+  function cell(r,c,xf,value) {
+    const number=numeric(value), id=!value ? 0x201 : number ? 0x203 : 0xfd;
+    const b=record(id,!value ? 6 : number ? 14 : 10);
+    word(b,4,r); word(b,6,c); word(b,8,xf);
+    if (number) view(b).setFloat64(10,Number(value),true);
+    else if (value) put(b,10,label(value.startsWith("'") ? value.slice(1) : value));
+    return b;
+  }
+  const offsets=bounds.map(b=>b.offset).sort((a,b)=>a-b);
+  const sections=[];
+  for (const [i,tab] of bounds.entries()) {
+    const changes=edits[i], parts=[];
+    const stop=offsets[offsets.indexOf(tab.offset)+1]??bytes.length;
+    let ended=false, skipContinue=false;
+    const rows=new Map();
+    // A blank gap inside a populated row may have no BIFF record at all.
+    // Fill gaps only inside the declared row span, in column order.
+    function fillGaps(r,c) {
+      const row=rows.get(r);
+      if (!row) return;
+      while (row.next<c && row.next<row.end) {
+        const col=row.next++, key=r*256+col;
+        if (changes.has(key)) {
+          parts.push(cell(r,col,15,changes.get(key)));
+          changes.delete(key);
+        }
+      }
+    }
+    for (const b of records(tab.offset,stop)) {
+      const id=u16(b,0);
+      if (id===10) {
+        const end=b.byteOffset-bytes.byteOffset+b.length;
+        ensure(bytes.subarray(end,stop).every(v=>!v));
+        parts.push(b); ended=true; break;
+      }
+      if (id===0x12) ensure(!u16(b,4));
+      if (id===0x208) {
+        const next=u16(b,6), end=u16(b,8);
+        ensure(next<=end && end<=256);
+        rows.set(u16(b,4),{next,end});
+      }
+      if ([0xfd,0x204,0xd6,0x203,0x27e,0x205,0x201,0xbd,0xbe,6].includes(id)) {
+        const r=u16(b,4), c=u16(b,6), row=rows.get(r);
+        ensure(c<256);
+        if (row) {
+          fillGaps(r,c);
+          row.next=(id===0xbd || id===0xbe ? u16(b,b.length-2) : c)+1;
+        }
+      }
+      ensure(!parts.length || id!==0x809);
+      if (id===0x20b || id===0xd7) continue;
+      if (id===0x3c) ensure(!skipContinue);
+      skipContinue=false;
+      if (id===6) {
+        ensure(!changes.has(u16(b,4)*256+u16(b,6)));
+        word(b,18,u16(b,18)|3); // recalculate cached results on open
+      }
+      if (id===0x5e) word(b,4,1);
+      if (id===0xbd || id===0xbe) {
+        const r=u16(b,4), first=u16(b,6), last=u16(b,b.length-2), stride=id===0xbd ? 6 : 2;
+        ensure(last>=first && last<256 && b.length===10+(last-first+1)*stride);
+        for (let c=first;c<=last;c++) {
+          const key=r*256+c, at=8+(c-first)*stride;
+          if (changes.has(key)) {
+            parts.push(cell(r,c,u16(b,at),changes.get(key)));
+            changes.delete(key);
+          } else {
+            const single=record(id===0xbd ? 0x27e : 0x201,4+stride);
+            word(single,4,r); word(single,6,c);
+            single.set(b.subarray(at,at+stride),8);
+            parts.push(single);
+          }
+        }
+        continue;
+      }
+      if ([0xfd,0x204,0x203,0x27e,0x205,0x201].includes(id)) {
+        const r=u16(b,4), c=u16(b,6), key=r*256+c;
+        if (changes.has(key)) {
+          ensure(c<256);
+          parts.push(cell(r,c,u16(b,8),changes.get(key)));
+          changes.delete(key);
+          skipContinue=true;
+          continue;
+        }
+        if (id===0xfd) put(b,10,label(strings[u32(b,10)]));
+      }
+      parts.push(b);
+    }
+    ensure(ended && !changes.size);
+    sections.push(parts);
+  }
+  function sharedStrings() {
+    if (!refs) return [];
+    const sst=record(0xfc,8);
+    put(sst,4,refs); put(sst,8,pool.size);
+    const chunks=[];
+    let block=new Uint8Array(8224), n=0;
+    function flush() {
+      const b=record(chunks.length ? 0x3c : 0xfc,n);
+      b.set(block.subarray(0,n),4);
+      chunks.push(b); n=0;
+    }
+    block.set(sst.subarray(4)); n=8;
+    for (const text of pool.keys()) {
+      if (n+3+text.length*2>8224) flush();
+      word(block,n,text.length); block[n+2]=1; n+=3;
+      for (let i=0;i<text.length;i++,n+=2) word(block,n,text.charCodeAt(i));
+    }
+    flush();
+    return chunks;
+  }
+  const header=[], tabs=[];
+  let skipping=false, inserted=false;
+  for (const b of records(0,offsets[0])) {
+    const id=u16(b,0);
+    if (skipping && id===0x3c) continue;
+    skipping=false;
+    if (id===0x12) ensure(!u16(b,4));
+    if (id===0x85) tabs.push(b);
+    if (id===0xfc || id===0xff) {
+      if (id===0xfc) { header.push(...sharedStrings()); inserted=true; }
+      skipping=true;
+      continue;
+    }
+    if (id===10 && !inserted) header.push(...sharedStrings());
+    header.push(b);
+  }
+  const length=parts=>parts.reduce((sum,b)=>sum+b.length,0);
+  let total=length(header);
+  sections.forEach((parts,i)=>{ put(tabs[i],4,total); total+=length(parts); });
+  ensure(total<=64*1024*1024);
+  const out=new Uint8Array(Math.max(total,4096));
+  let pos=0;
+  for (const parts of [header,...sections]) for (const b of parts) { out.set(b,pos); pos+=b.length; }
+  return out;
 }

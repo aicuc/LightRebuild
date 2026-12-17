@@ -116,6 +116,11 @@ function plainOutput(ext) {
 }
 
 async function generateOutput(format) {
+  if (format === 'doc' || format === 'xls') {
+    const blob = await session.buildLegacy();
+    if (!blob) throw Error('无法安全写回旧版文件，原件未改动。请另存为 ' + extension.toUpperCase() + '。');
+    return {blob,ext:format};
+  }
   if (session.textFormat && format) return plainOutput(format);
   if (tool === 'slides' && deck.children.length > 200) throw Error('一次最多导出 200 页');
   let result;
@@ -197,7 +202,7 @@ async function openEditor({mode, file, files, name}) {
     if (mode === 'file') {
       // A disk-backed File can become unreadable after the first overwrite.
       // Keep an immutable source package for later edits and undo.
-      if (/\.(docx|xlsx|pptx?)$/i.test(file.name)) {
+      if (/\.(docx?|xlsx?|pptx?)$/i.test(file.name)) {
         if (file.size > 64*2**20) throw Error('请使用 64 MiB 以内的 Office 文件。');
         file = new File([await file.arrayBuffer()],file.name,{type:file.type,lastModified:file.lastModified});
       } else if (/\.(txt|md|csv|tsv)$/i.test(file.name)) {
@@ -207,12 +212,20 @@ async function openEditor({mode, file, files, name}) {
         await mediaEditor.open(file, files);
       } else if (tool === 'grid' && /\.xls$/i.test(file.name)) {
         await importLegacyXls(file);
+        session.buildLegacy = () => {
+          keepSheet();
+          return saveLegacyXls(file,workbook);
+        };
       } else if (tool === 'slides' && /\.ppt$/i.test(file.name)) {
         await importLegacyPpt(file);
       } else if (tool === 'write' && /\.doc$/i.test(file.name)) {
         paper.innerText = await readLegacyDoc(file);
+        session.buildLegacy = () => {
+          if (paper.querySelector(':not(br,div,p),[style],[align]')) return null;
+          return saveLegacyDoc(file,paper.innerText);
+        };
         document.querySelector('main > .noPrint').textContent =
-          '旧版 DOC 仅提取正文，可能包含隐藏文字或修订。请核对后导出 DOCX 副本。';
+          '旧版 DOC 仅预览正文，可能包含隐藏文字或修订。简单改字可直接保存，复杂修改请另存为 DOCX。';
         stats();
       } else {
         session.file = file;

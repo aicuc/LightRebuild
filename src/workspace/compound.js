@@ -101,15 +101,19 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
     return chain(first,size,mini,miniFat,64);
   }
 
-  // A narrow write path for PowerPoint 97–2003. Reuse the original sectors
-  // for the two edited streams. Keep the directory tree and unrelated data
+  // Rewrite one main stream and optionally one fixed-size companion stream.
+  // Keep the directory tree and unrelated data
   // intact, and never mutate the source used by subsequent saves and undo.
   read.repack = changes => {
-    const doc = entries.get('powerpoint document'), user = entries.get('current user');
-    const documentBytes = changes.get('PowerPoint Document'), current = changes.get('Current User');
+    const word = changes.has('WordDocument'), excel = changes.has('Workbook') || changes.has('Book');
+    const primary = word ? 'WordDocument' : excel ? (changes.has('Workbook') ? 'Workbook' : 'Book') : 'PowerPoint Document';
+    const secondary = word ? (changes.has('1Table') ? '1Table' : '0Table') : 'Current User';
+    const doc = entries.get(primary.toLowerCase()), user = entries.get(secondary.toLowerCase());
+    const documentBytes = changes.get(primary), current = changes.get(secondary);
     const bytes = value => ArrayBuffer.isView(value) && value.BYTES_PER_ELEMENT === 1;
-    check(doc && user && bytes(documentBytes) && changes.size === (current ? 2 : 1));
-    check(length(doc) >= 4096 && documentBytes.length >= 4096 && length(user) > 0 && length(user) < 4096);
+    check(doc && bytes(documentBytes) && changes.size === (current ? 2 : 1));
+    check(documentBytes.length >= 4096 && (excel ? !current && length(doc)>0 : (word || length(doc)>=4096) && user));
+    if (!excel && !word) check(length(user)>0 && length(user)<4096);
     check(!current || (bytes(current) && current.length === length(user)));
     check(!Array.from(entries.keys()).some(name => /digitalsignature|encryptedpackage/.test(name)));
 
@@ -122,7 +126,7 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
     const regular = (start,len) => chainIds(start,len,sectors,fat,sectorSize,used);
     const directory = regular(u32(source,48),dir.length);
     const root = regular(u32(dir,116),length(dir));
-    regular(u32(source,60),u32(source,64)*sectorSize);
+    const miniLinks = regular(u32(source,60),u32(source,64)*sectorSize);
     check(length(dir)%64 === 0 && !u32(dir,124));
     mini ??= chain(u32(dir,116),length(dir));
     miniFat ??= chain(u32(source,60),u32(source,64)*sectorSize);
@@ -141,12 +145,20 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
     }
 
     const tables = fatIds.slice(), tableSet = new Set(tables);
-    for (const id of reserved) check(u32(fat,4*id) === (tableSet.has(id) ? 0xfffffffd : 0xfffffffc));
+    // macOS textutil writes ENDOFCHAIN for its sole FAT sector and
+    // zero-fills an unused mini-FAT. Normalize only that empty variant.
+    const emptyMini = word && count===1 && !extra && !usedMini.size &&
+      miniFat.length===sectorSize && miniFat.every(b=>!b) && u32(fat,4*tables[0])===end;
+    if (!emptyMini) for (const id of reserved) check(u32(fat,4*id) === (tableSet.has(id) ? 0xfffffffd : 0xfffffffc));
     for (let id=0; id<count*perFat; id++) check(used.has(id) || u32(fat,4*id) === free);
-    for (let id=0; id<miniFat.length/4; id++) check(usedMini.has(id) || u32(miniFat,4*id) === free);
+    if (!emptyMini) for (let id=0; id<miniFat.length/4; id++) check(usedMini.has(id) || u32(miniFat,4*id) === free);
 
     // Allocate only at EOF. If the last FAT fills up, appended FAT sectors
     // also need an entry each. Do not try to move or enlarge a DIFAT chain.
+    // A small Office document can outgrow its mini chain. Writers can use
+    // zero padding after EOF, so promote it to a regular stream.
+    const promoted = length(doc)<4096 ? documentIds : [];
+    if (promoted.length) documentIds = [];
     const needed = Math.ceil(documentBytes.length/sectorSize);
     const append = Math.max(0,needed-documentIds.length);
     const moreFat = Math.max(0,Math.ceil((total+append-count*perFat)/(perFat-1)));
@@ -159,6 +171,10 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
     const put = (at,value) => view.setUint32(at,value,true);
     const start = id => (id+1)*sectorSize;
     const link = (id,value) => put(start(tables[Math.floor(id/perFat)]) + 4*(id%perFat),value);
+    if (emptyMini) {
+      link(tables[0],0xfffffffd);
+      out.fill(255,start(miniLinks[0]),start(miniLinks[0]+1));
+    }
     for (let i=0; i<moreFat; i++) {
       const id = total+append+i;
       check(u32(source,76+4*tables.length) === free);
@@ -177,10 +193,22 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
       if (i < needed) out.set(documentBytes.subarray(i*sectorSize,(i+1)*sectorSize),pos);
     }
     const address = (ids,offset) => start(ids[Math.floor(offset/sectorSize)]) + offset%sectorSize;
-    put(address(directory,doc.byteOffset-dir.byteOffset+120),documentBytes.length);
-    if (current) currentIds.forEach((id,i) =>
-      out.set(current.subarray(i*64,(i+1)*64),address(root,id*64)));
-    return new Blob([out],{type:'application/vnd.ms-powerpoint'});
+    const entryOffset = doc.byteOffset-dir.byteOffset;
+    if (promoted.length) {
+      for (const id of promoted) {
+        put(address(miniLinks,4*id),free);
+        const at = address(root,id*64);
+        out.fill(0,at,at+64);
+      }
+      put(address(directory,entryOffset+116),documentIds[0]);
+    }
+    put(address(directory,entryOffset+120),documentBytes.length);
+    if (current) {
+      const small = current.length<4096, size = small ? 64 : sectorSize;
+      currentIds.forEach((id,i) =>
+        out.set(current.subarray(i*size,(i+1)*size),small ? address(root,id*64) : start(id)));
+    }
+    return new Blob([out],{type:word ? 'application/msword' : excel ? 'application/vnd.ms-excel' : 'application/vnd.ms-powerpoint'});
   };
   return read;
 }

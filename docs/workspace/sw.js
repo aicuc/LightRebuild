@@ -1,7 +1,7 @@
 // Only precache the workspace shell and editors. Never cache opened files.
 const scope = self.registration.scope;
 const prefix = 'LightRebuild/office/' + scope + '#';
-const version = prefix + 'fec4677c8e8d01c3b1b6';
+const version = prefix + 'c96931fa7c7d5fcb1b42';
 const files = ["index.html", "style.css", "app.js", "save.js", "manifest.webmanifest", "folder.svg", "mark.svg", "icon-128.png", "icon-16.png", "icon-192.png", "icon-32.png", "icon-48.png", "icon-512.png", "editors/editor.js", "editors/editor.css", "editors/layout.css", "editors/media.js", "editors/office-history.js", "editors/media-history.js", "editors/preserve.js", "editors/write.html", "editors/write.js", "editors/grid.html", "editors/grid.js", "editors/slides.html", "editors/slides.js", "editors/pixel.html", "editors/pixel.js", "editors/cut.html", "editors/cut.js", "editors/play.html", "editors/play.js"];
 const urls = new Set(files.map(path => new URL(path, scope).href));
 

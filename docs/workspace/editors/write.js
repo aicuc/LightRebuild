@@ -371,15 +371,19 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
     return chain(first,size,mini,miniFat,64);
   }
 
-  // A narrow write path for PowerPoint 97–2003. Reuse the original sectors
-  // for the two edited streams. Keep the directory tree and unrelated data
+  // Rewrite one main stream and optionally one fixed-size companion stream.
+  // Keep the directory tree and unrelated data
   // intact, and never mutate the source used by subsequent saves and undo.
   read.repack = changes => {
-    const doc = entries.get('powerpoint document'), user = entries.get('current user');
-    const documentBytes = changes.get('PowerPoint Document'), current = changes.get('Current User');
+    const word = changes.has('WordDocument'), excel = changes.has('Workbook') || changes.has('Book');
+    const primary = word ? 'WordDocument' : excel ? (changes.has('Workbook') ? 'Workbook' : 'Book') : 'PowerPoint Document';
+    const secondary = word ? (changes.has('1Table') ? '1Table' : '0Table') : 'Current User';
+    const doc = entries.get(primary.toLowerCase()), user = entries.get(secondary.toLowerCase());
+    const documentBytes = changes.get(primary), current = changes.get(secondary);
     const bytes = value => ArrayBuffer.isView(value) && value.BYTES_PER_ELEMENT === 1;
-    check(doc && user && bytes(documentBytes) && changes.size === (current ? 2 : 1));
-    check(length(doc) >= 4096 && documentBytes.length >= 4096 && length(user) > 0 && length(user) < 4096);
+    check(doc && bytes(documentBytes) && changes.size === (current ? 2 : 1));
+    check(documentBytes.length >= 4096 && (excel ? !current && length(doc)>0 : (word || length(doc)>=4096) && user));
+    if (!excel && !word) check(length(user)>0 && length(user)<4096);
     check(!current || (bytes(current) && current.length === length(user)));
     check(!Array.from(entries.keys()).some(name => /digitalsignature|encryptedpackage/.test(name)));
 
@@ -392,7 +396,7 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
     const regular = (start,len) => chainIds(start,len,sectors,fat,sectorSize,used);
     const directory = regular(u32(source,48),dir.length);
     const root = regular(u32(dir,116),length(dir));
-    regular(u32(source,60),u32(source,64)*sectorSize);
+    const miniLinks = regular(u32(source,60),u32(source,64)*sectorSize);
     check(length(dir)%64 === 0 && !u32(dir,124));
     mini ??= chain(u32(dir,116),length(dir));
     miniFat ??= chain(u32(source,60),u32(source,64)*sectorSize);
@@ -411,12 +415,20 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
     }
 
     const tables = fatIds.slice(), tableSet = new Set(tables);
-    for (const id of reserved) check(u32(fat,4*id) === (tableSet.has(id) ? 0xfffffffd : 0xfffffffc));
+    // macOS textutil writes ENDOFCHAIN for its sole FAT sector and
+    // zero-fills an unused mini-FAT. Normalize only that empty variant.
+    const emptyMini = word && count===1 && !extra && !usedMini.size &&
+      miniFat.length===sectorSize && miniFat.every(b=>!b) && u32(fat,4*tables[0])===end;
+    if (!emptyMini) for (const id of reserved) check(u32(fat,4*id) === (tableSet.has(id) ? 0xfffffffd : 0xfffffffc));
     for (let id=0; id<count*perFat; id++) check(used.has(id) || u32(fat,4*id) === free);
-    for (let id=0; id<miniFat.length/4; id++) check(usedMini.has(id) || u32(miniFat,4*id) === free);
+    if (!emptyMini) for (let id=0; id<miniFat.length/4; id++) check(usedMini.has(id) || u32(miniFat,4*id) === free);
 
     // Allocate only at EOF. If the last FAT fills up, appended FAT sectors
     // also need an entry each. Do not try to move or enlarge a DIFAT chain.
+    // A small Office document can outgrow its mini chain. Writers can use
+    // zero padding after EOF, so promote it to a regular stream.
+    const promoted = length(doc)<4096 ? documentIds : [];
+    if (promoted.length) documentIds = [];
     const needed = Math.ceil(documentBytes.length/sectorSize);
     const append = Math.max(0,needed-documentIds.length);
     const moreFat = Math.max(0,Math.ceil((total+append-count*perFat)/(perFat-1)));
@@ -429,6 +441,10 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
     const put = (at,value) => view.setUint32(at,value,true);
     const start = id => (id+1)*sectorSize;
     const link = (id,value) => put(start(tables[Math.floor(id/perFat)]) + 4*(id%perFat),value);
+    if (emptyMini) {
+      link(tables[0],0xfffffffd);
+      out.fill(255,start(miniLinks[0]),start(miniLinks[0]+1));
+    }
     for (let i=0; i<moreFat; i++) {
       const id = total+append+i;
       check(u32(source,76+4*tables.length) === free);
@@ -447,10 +463,22 @@ async function readCompoundFile(file, message = '旧版 Office 文件结构损�
       if (i < needed) out.set(documentBytes.subarray(i*sectorSize,(i+1)*sectorSize),pos);
     }
     const address = (ids,offset) => start(ids[Math.floor(offset/sectorSize)]) + offset%sectorSize;
-    put(address(directory,doc.byteOffset-dir.byteOffset+120),documentBytes.length);
-    if (current) currentIds.forEach((id,i) =>
-      out.set(current.subarray(i*64,(i+1)*64),address(root,id*64)));
-    return new Blob([out],{type:'application/vnd.ms-powerpoint'});
+    const entryOffset = doc.byteOffset-dir.byteOffset;
+    if (promoted.length) {
+      for (const id of promoted) {
+        put(address(miniLinks,4*id),free);
+        const at = address(root,id*64);
+        out.fill(0,at,at+64);
+      }
+      put(address(directory,entryOffset+116),documentIds[0]);
+    }
+    put(address(directory,entryOffset+120),documentBytes.length);
+    if (current) {
+      const small = current.length<4096, size = small ? 64 : sectorSize;
+      currentIds.forEach((id,i) =>
+        out.set(current.subarray(i*size,(i+1)*size),small ? address(root,id*64) : start(id)));
+    }
+    return new Blob([out],{type:word ? 'application/msword' : excel ? 'application/vnd.ms-excel' : 'application/vnd.ms-powerpoint'});
   };
   return read;
 }
@@ -512,4 +540,109 @@ async function readLegacyDoc(file) {
   check(text.trim(), '这份旧版 DOC 没有可提取的正文。请尝试另存为 DOCX。');
   check(text.split('\n').length < 15000, '旧版 DOC 段落过多。请先拆分文稿。');
   return text;
+}
+
+// Keep the FIB, piece table, section boundaries and formatting pages in
+// agreement. Never guess character positions for fields or secondary stories.
+async function saveLegacyDoc(file,text) {
+  try {
+    const stream = await readCompoundFile(file);
+    let word = stream('WordDocument');
+    const u16 = (b,p) => new DataView(b.buffer,b.byteOffset+p,2).getUint16(0,true);
+    const u32 = (b,p) => new DataView(b.buffer,b.byteOffset+p,4).getUint32(0,true);
+    const put = (b,p,n) => new DataView(b.buffer,b.byteOffset+p,4).setUint32(0,n,true);
+    const check = ok => { if (!ok) throw Error(); };
+    const name = u16(word,10)&512 ? '1Table' : '0Table', table = stream(name);
+    const start = u32(word,24), end = u32(word,28), count = u32(word,76);
+    const index = i => u32(word,154+8*i), size = i => u32(word,158+8*i);
+    const clx = index(33);
+    check(!(u16(word,10)&0x8100) && start>=512 && end<=word.length && count>0);
+    check(size(33)===21 && table[clx]===2 && u32(table,clx+1)===16 &&
+      !u32(table,clx+5) && u32(table,clx+9)===count);
+    const fc = u32(table,clx+15), narrow = !!(fc&0x40000000), width = narrow ? 1 : 2;
+    check(fc===(narrow ? 0x40000000+2*start : start) && start+count*width===end);
+    const original = new TextDecoder(narrow?'windows-1252':'utf-16le',{fatal:true,ignoreBOM:true})
+      .decode(word.subarray(start,end));
+    const next = text.replace(/\n/g,'\r')+'\r';
+    check(original.endsWith('\r') && !/[^\r\t\x20-\uffff]/.test(original+next) && text.trim());
+    check(!narrow || !/[^\x00-\x7f]/.test(next));
+    if (original===next) return file;
+    const limit = start+width*next.length;
+    if (limit!==end || original.replace(/[^\r]/g,'_')!==next.replace(/[^\r]/g,'_')) {
+      // Map paragraph boundaries and the final paragraph mark. A style
+      // change inside a paragraph requires a more detailed layout model.
+      const allowed = new Set([0,1,6,12,13,15,31,33,86,93]);
+      const fields = u16(word,152);
+      check(fields>=34 && 154+8*fields<=start);
+      for (let i=0;i<fields;i++) check(!size(i) || allowed.has(i));
+      for (let i=80;i<=104;i+=4) check(!u32(word,i));
+      const section = index(6);
+      check(size(6)===20 && !u32(table,section) && u32(table,section+4)===count);
+      put(table,section+4,next.length);
+      if (fields>93 && size(93)) {
+        const p = index(93);
+        check(size(93)===12 && !u32(table,p) && u32(table,p+4)===count && !u32(table,p+8));
+        put(table,p+4,next.length);
+      }
+      const boundaries = new Map([[start,start],[end,limit],[end-width,limit-width]]);
+      const a=original.split('\r'), b=next.split('\r');
+      if (a.length===b.length) {
+        let left=start, right=start;
+        for (let i=0;i<a.length-1;i++) {
+          left+=(a[i].length+1)*width;
+          right+=(b[i].length+1)*width;
+          boundaries.set(left,right);
+        }
+      }
+      const gap = Math.ceil(end/512)*512;
+      const shift = Math.max(0,Math.ceil((limit-gap)/512)*512);
+      check(limit<=6*1024*1024 && word.length+shift<=6*1024*1024);
+      check(word.subarray(end,Math.min(gap,limit)).every(x=>!x));
+      if (shift) {
+        const sepx=u32(table,section+10);
+        if (sepx!==0xffffffff) {
+          check(sepx>=gap && sepx<word.length);
+          put(table,section+10,sepx+shift);
+        }
+        check(u32(word,64)<=word.length);
+        const expanded = new Uint8Array(word.length+shift);
+        expanded.set(word.subarray(0,gap));
+        expanded.set(word.subarray(gap),gap+shift);
+        word = expanded;
+        put(word,64,u32(word,64)+shift);
+      }
+      for (const i of [12,13,86]) {
+        if (i>=fields || !size(i)) { check(i===86); continue; }
+        const bin = index(i), page = u32(table,bin+8)*512;
+        check(size(i)===12 && page>=gap && page+512<=word.length-shift);
+        const at=page+shift, runs=word[at+511], last=u32(table,bin+4);
+        check(runs && runs<102 && (last===end || (i===12 && last===end-width)));
+        check(u32(table,bin)===start && u32(word,at)===start && u32(word,at+4*runs)===last);
+        let previous=-1;
+        for (let j=0;j<=runs;j++) {
+          const offset=at+4*j, mapped=boundaries.get(u32(word,offset));
+          check(mapped>previous);
+          put(word,offset,mapped);
+          previous=mapped;
+        }
+        put(table,bin+4,previous);
+        put(table,bin+8,(page+shift)/512);
+      }
+      put(word,28,limit);
+      put(word,76,next.length);
+      put(table,clx+9,next.length);
+    }
+    word.fill(0,start,end);
+    for (let i=0;i<next.length;i++) {
+      word[start+width*i]=next.charCodeAt(i);
+      if (!narrow) word[start+2*i+1]=next.charCodeAt(i)>>8;
+    }
+    if (word.length<4096) {
+      const padded=new Uint8Array(4096);
+      padded.set(word);
+      word=padded;
+    }
+    const result = stream.repack(new Map([['WordDocument',word],[name,table]]));
+    return await readLegacyDoc(result)===text ? result : null;
+  } catch { return null; }
 }
