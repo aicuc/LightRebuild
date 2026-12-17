@@ -130,11 +130,17 @@ $('clear').onclick = () => {
 // One browsing context per document keeps the selection, undo history, media
 // time and unsaved changes intact. Moving a live iframe would reload its page.
 const documents = [];
+// Home tabs share the launcher, but each remembers its own view and scroll.
+const pinnedHome = {};
+function homeView() {
+  return {recent:!$('recents').hidden, grid:$('examples').classList.contains('cards'), top:scrollY};
+}
 function send(tab, data) {
   tab.frame.contentWindow?.postMessage(data, targetOrigin);
 }
 
 function fileIcon(id) {
+  if (id === 'home') return '<img src="mark.svg" width="18" height="18" alt="">';
   return '<svg aria-hidden="true" class="paper '+id+'"><use href="#'+id+'"/></svg>';
 }
 
@@ -237,19 +243,32 @@ new ResizeObserver(revealTab).observe($('tabs'));
 
 function activate(tab) {
   const previous = session;
+  if (!$('home').hidden && !previous?.frame) (previous || pinnedHome).view = homeView();
   session = tab;
   showList(false);
   if (previous && previous !== tab) {
-    previous.frame.removeAttribute('id');
-    previous.frame.inert = true;
-    if (previous.frame.isConnected) send(previous,{type:'visibility',active:false});
+    if (previous.frame) {
+      previous.frame.removeAttribute('id');
+      previous.frame.inert = true;
+      if (previous.frame.isConnected) send(previous,{type:'visibility',active:false});
+    }
     updateTab(previous);
   }
-  $('home').hidden = !!tab;
-  $('work').hidden = !tab;
+  $('home').hidden = !!tab?.frame;
+  $('work').hidden = !tab?.frame;
   $('back').setAttribute('aria-pressed',!tab);
   $('drop').hidden = true;
-  if (!tab) {
+  if (tab) {
+    updateTab(tab);
+    revealTab();
+  }
+  if (!tab?.frame) {
+    const view = (tab || pinnedHome).view;
+    if (view) {
+      showRecent(view.recent);
+      showGrid(view.grid);
+      scrollTo(0,view.top);
+    }
     $('export').disabled = true;
     document.title = '轻重构 · 工作台';
     return;
@@ -257,9 +276,7 @@ function activate(tab) {
   tab.frame.id = 'editor';
   tab.frame.inert = false;
   if (tab.started) send(tab,{type:'visibility',active:true});
-  updateTab(tab);
   updateToolbar();
-  revealTab();
 }
 
 function closeTab(tab, failed = false) {
@@ -267,9 +284,16 @@ function closeTab(tab, failed = false) {
   const index = documents.indexOf(tab);
   if (index < 0) return;
   clearTimeout(tab.timeout);
+  tab.frame?.remove();
+  if (failed && tab.view) {
+    // A failed import should leave the launcher ready for another choice.
+    setupHome(tab);
+    labelTabs();
+    if (session === tab) activate(tab);
+    return;
+  }
   documents.splice(index,1);
   tab.button.remove();
-  tab.frame.remove();
   labelTabs();
   if (session === tab) activate(documents[index] || documents[index-1] || null);
 }
@@ -287,17 +311,17 @@ function loadFrame(tab, id) {
   tab.select.innerHTML = fileIcon(id) + '<span class="tab-label"></span>';
   $('surface').append(frame);
   tab.timeout = setTimeout(() => {
-    closeTab(tab,true);
     notify('「'+tab.name+'」打开超时，请重试。');
+    closeTab(tab,true);
   },90000);
 }
 
-function createTab(id,mode,name,file=null,files=[],handles=[]) {
+function appendTab() {
   const button = document.createElement('div');
   button.className = 'file-tab';
   button.innerHTML = '<button class="tab-select"></button><button class="tab-close"><svg class="icon"><use href="#close"/></svg></button>';
   const [select,close] = button.children;
-  const tab = {button,select,close,mode,name,initialName:name,file,files,handles};
+  const tab = {button,select,close};
   select.onclick = () => activate(tab);
   close.onclick = () => closeTab(tab);
   button.onauxclick = e => { if (e.button === 1) { e.preventDefault(); closeTab(tab); } };
@@ -311,6 +335,21 @@ function createTab(id,mode,name,file=null,files=[],handles=[]) {
   };
   documents.push(tab);
   $('tabs').append(button);
+  return tab;
+}
+
+function setupHome(tab) {
+  Object.assign(tab,{id:'home',mode:'home',name:'新工作台',frame:null,file:null,files:[],handles:[],
+    dirty:false,ready:false,started:false});
+  tab.select.innerHTML = fileIcon('home') + '<span class="tab-label"></span>';
+}
+
+function createTab(id,mode,name,file=null,files=[],handles=[],source=session) {
+  // Only the first file takes the empty tab. Other files keep their own editors.
+  const reuse = source?.mode === 'home' && documents.includes(source);
+  const tab = reuse ? source : appendTab();
+  if (reuse && tab === session) tab.view = homeView();
+  Object.assign(tab,{mode,name,initialName:name,file,files,handles});
   loadFrame(tab,id);
   return tab;
 }
@@ -322,7 +361,18 @@ function edit(id,mode,name) {
 }
 
 $('back').onclick = () => activate(null);
-$('tabOpen').onclick = () => chooseFiles();
+$('tabOpen').onclick = event => {
+  if (event.shiftKey) {
+    window.open('./index.html','_blank','popup,noopener,width=1160,height=800');
+    return;
+  }
+  const tab = appendTab();
+  setupHome(tab);
+  tab.view = {recent:recent.length > 0,grid:false,top:0};
+  labelTabs();
+  activate(tab);
+  tab.select.focus({preventScroll:true});
+};
 // The original home navigation would reload the app and discard live frames.
 for (const link of document.querySelectorAll('.brand, nav a[aria-current]')) {
   link.onclick = e => { e.preventDefault(); activate(null); scrollTo(0,0); };
@@ -353,7 +403,7 @@ $('name').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) e.target.b
 addEventListener('message', event => {
   if (!event.data || (local ? !['null','file://'].includes(event.origin) : event.origin !== location.origin)) return;
   // Replies can arrive after another file has already taken focus.
-  const tab = documents.find(t => t.frame.contentWindow === event.source);
+  const tab = documents.find(t => t.frame?.contentWindow === event.source);
   if (!tab) return;
   const {type,value,name,message,files,handles} = event.data;
   if (type === 'ready' && !tab.started) {
@@ -361,6 +411,7 @@ addEventListener('message', event => {
     send(tab,{type:'open',mode:tab.mode,name:tab.name,file:tab.file,files:tab.files,active:tab === session});
   } else if (type === 'opened') {
     clearTimeout(tab.timeout);
+    delete tab.view;
     tab.ready = true;
     if (tab.file) rememberCurrent(tab);
     if (tab === session) updateToolbar();
@@ -380,8 +431,8 @@ addEventListener('message', event => {
     if (tab === session) $('state').textContent = tab.saved ? '已请求下载' : tab.dirty ? '有修改未导出' : '本机编辑';
     if (tab.saved) notify('正在下载「' + name + '」');
   } else if (type === 'error') {
-    if (!tab.ready) closeTab(tab,true);
     notify('「'+tab.name+'」'+(message || '无法处理该文件，请检查文件格式。'));
+    if (!tab.ready) closeTab(tab,true);
   } else if (type === 'chooseFiles' && tab === session) {
     chooseFiles();
   } else if (type === 'dropFiles') {
@@ -410,6 +461,7 @@ async function existingTab(file,handle) {
 
 async function openFiles(files, handles = [], preferred) {
   if (!files?.length) return;
+  const source = session;
   $('toast').hidden = true;
   const pending = [], rejected = [];
   for (const [i,file] of files.entries()) {
@@ -433,12 +485,14 @@ async function openFiles(files, handles = [], preferred) {
     const existing = !group && !preferred && await existingTab(file,handle);
     const tab = existing && documents.includes(existing) ? existing :
       createTab(id,'file',file.name,file,group ? media.map(p=>p.file) : [file],
-        group ? media.map(p=>p.handle) : [handle]);
+        group ? media.map(p=>p.handle) : [handle],source);
     first ||= tab;
   }
   if (first && documents.includes(first)) {
     labelTabs();
     activate(first);
+    // Choosing an already-open file reuses its editor, including unsaved edits.
+    if (source?.mode === 'home') closeTab(source);
   }
   if (rejected.length) notify(rejected[0]+(rejected.length>1 ? ' 共跳过 '+rejected.length+' 项。' : ''));
 }
@@ -504,7 +558,7 @@ addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing || $('guide').open) return;
   const key = e.key.toLowerCase();
   if (key === 'o') { e.preventDefault(); if (!e.repeat) $('open').click(); }
-  if (session && session.id !== 'play' && key === 's') { e.preventDefault(); if (!e.repeat) $('export').click(); }
+  if (session?.frame && session.id !== 'play' && key === 's') { e.preventDefault(); if (!e.repeat) $('export').click(); }
 });
 addEventListener('dragover', e => {
   if (!e.dataTransfer.types.includes('Files')) return;

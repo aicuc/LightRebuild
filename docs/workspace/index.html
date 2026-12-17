@@ -61,10 +61,10 @@
         <img src="mark.svg" width="23" height="23" alt=""><span>工作台</span>
       </button>
     </div>
-    <div id="tabs" role="group" aria-label="打开的文件"></div>
-    <button id="tabOpen" title="打开更多文件" aria-label="打开更多文件"><svg class="icon"><use href="#plus"/></svg></button>
+    <div id="tabs" role="group" aria-label="打开的标签"></div>
+    <button id="tabOpen" title="新建工作台标签，按住 Shift 点按可另开窗口" aria-label="新建工作台标签"><svg class="icon"><use href="#plus"/></svg></button>
     <div id="tabMenu" hidden>
-      <button id="tabListButton" aria-label="查看全部打开的文件" aria-expanded="false" aria-controls="tabList" title="全部打开的文件">
+      <button id="tabListButton" aria-label="查看全部打开的标签" aria-expanded="false" aria-controls="tabList" title="全部打开的标签">
         <span id="tabCount"></span><svg class="icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
       </button>
       <div id="tabList" hidden></div>
@@ -143,7 +143,7 @@
       <button class="primary" id="prompt" hidden>安装轻重构</button>
     </div>
     <div id="tips">
-      <p>可以一次拖入多种文件，每个文件会在独立标签中打开。点击「工作台」可继续新建，点「＋」可追加文件。橙色圆点表示有修改未导出。选择「播放视频」可多选创建播放列表，或将视频和字幕一起拖入。点击顶部文件名可以修改导出名称。按 ⌘ S 或 Ctrl S 导出，关闭前请确认下载成功。</p>
+      <p>可以一次拖入多种文件，每个文件会在独立标签中打开。点标签栏的「＋」新建工作台标签，在里面新建、打开或拖入文件。按住 Shift 点「＋」可另开一个工作台窗口。点左侧「工作台」返回首页，按 ⌘ O 或 Ctrl O 直接选文件。橙色圆点表示有修改未导出。选择「播放视频」可多选创建播放列表，或将视频和字幕一起拖入。点击顶部文件名可以修改导出名称。按 ⌘ S 或 Ctrl S 导出，关闭前请确认下载成功。</p>
       <dl>
         <dt>轻写 · DOC、DOCX、TXT、MD</dt><dd>可编辑段落、标题和基本文字格式。表格转为段落，不保留图片、批注和页眉。Markdown 按纯文本打开。旧版 Word 97–2003 DOC 仅提取正文，可能包含隐藏文字或修订。</dd>
         <dt>轻表 · XLS、XLSX、CSV、TSV</dt><dd>每张表最多 2,000 行、26 列。支持基础公式，不保留图表、合并和样式，日期可能显示为数字。</dd>

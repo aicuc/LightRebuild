@@ -12,8 +12,9 @@ const fixture = (name, text) => ({name, mimeType:'text/plain', buffer:Buffer.fro
   const browser = await chromium.launch({channel:'chrome', args:['--disable-gpu'], timeout:150000});
   const page = await browser.newPage({viewport:{width:1280,height:820}});
   const prompts = [], errors = [];
-  let discard = false;
+  let discard = false, pickerOpens = 0;
   page.setDefaultTimeout(30000);
+  page.on('filechooser', () => pickerOpens++);
   page.on('pageerror', e => errors.push(e.message));
   page.on('dialog', dialog => {
     prompts.push(dialog.type());
@@ -27,6 +28,17 @@ const fixture = (name, text) => ({name, mimeType:'text/plain', buffer:Buffer.fro
   const ready = id => page.waitForSelector('#work:has(#editor[src="editors/' + id + '.html"]) #name:enabled');
   const count = n => page.waitForFunction(n => document.querySelectorAll('#tabs > .file-tab').length === n,n);
   const dirty = n => page.waitForFunction(n => document.querySelectorAll('#tabs > .file-tab.dirty').length === n,n);
+  async function addWorkspace() {
+    const before = await tabs.count(), pickers = pickerOpens;
+    await page.click('#tabOpen');
+    await page.waitForSelector('#home:not([hidden]) #open');
+    assert.equal(pickerOpens,pickers);
+    assert.equal(page.context().pages().length,1);
+    assert.equal(await tabs.count(),before+1);
+    assert.equal(await tabs.last().locator('.tab-select').getAttribute('aria-pressed'),'true');
+    assert.match(await tabs.last().innerText(),/工作台/);
+    assert.equal(await page.locator('#editor').count(),0);
+  }
   async function select(index, id) {
     await tabs.nth(index).locator('.tab-select').click();
     await ready(id);
@@ -54,7 +66,7 @@ const fixture = (name, text) => ({name, mimeType:'text/plain', buffer:Buffer.fro
           })});
         }
       }});
-      // Use the ordinary file input for the "+" chooser without native dialogs.
+      // Use the ordinary file input to observe when a chooser is requested.
       Object.defineProperty(window,'showOpenFilePicker',{value:undefined});
     });
     await page.goto(new URL('workspace/index.html',base).href);
@@ -77,7 +89,47 @@ const fixture = (name, text) => ({name, mimeType:'text/plain', buffer:Buffer.fro
     await ready('write');
     assert.equal(await paper.innerText(),'第二次启动');
     assert.equal(page.context().pages().length,1);
-    await select(0,'write');
+    // Shift explicitly requests an independent workspace, without moving any files.
+    const [other] = await Promise.all([
+      page.context().waitForEvent('page'),
+      page.click('#tabOpen',{modifiers:['Shift']})
+    ]);
+    await other.waitForSelector('#home:not([hidden]) #open');
+    assert.equal(await other.locator('.file-tab').count(),0);
+    assert.equal(await other.evaluate(() => window.opener),null);
+    await other.close();
+    await count(3);
+    assert.equal(await paper.innerText(),'第二次启动');
+
+    // Each "+" adds its own closable workspace. Creating a file in the first
+    // one replaces it in place, leaving the second workspace and edits intact.
+    await addWorkspace();
+    await page.click('#examplesTab');
+    await page.click('#gridView');
+    await addWorkspace();
+    assert.equal(await page.getAttribute('#listView','aria-pressed'),'true');
+    await tabs.nth(3).locator('.tab-select').click();
+    assert.equal(await page.getAttribute('#gridView','aria-pressed'),'true');
+    assert(await page.isVisible('#examples'));
+    await page.click('[data-new="write"]');
+    await ready('write');
+    assert.equal(await tabs.count(),5);
+    assert.equal(await tabs.nth(3).locator('.tab-select').getAttribute('aria-pressed'),'true');
+    assert.match(await tabs.last().innerText(),/工作台/);
+    assert.equal(await paper.textContent(),'');
+    await tabs.nth(3).locator('.tab-close').click();
+    // A rejected file leaves the workspace usable. An already open recent
+    // file goes back to its edited tab without leaving an empty tab behind.
+    await page.setInputFiles('#pick',fixture('损坏的文档.docx','broken'));
+    await page.locator('#toast').filter({hasText:'损坏的文档.docx'}).waitFor();
+    assert(await page.isVisible('#open'));
+    assert.equal(await tabs.count(),4);
+    await page.click('#recentTab');
+    await page.locator('#recents button').filter({hasText:'笔记.txt'}).click();
+    await count(3);
+    await dirty(2);
+    await ready('write');
+    assert.equal(await tabs.first().locator('.tab-select').getAttribute('aria-pressed'),'true');
     assert.equal(await page.inputValue('#name'),'归档记录');
     assert.equal(await paper.innerText(),'保留的第一份修改');
     const doc = await save('归档记录 - 副本.docx');
@@ -88,8 +140,14 @@ const fixture = (name, text) => ({name, mimeType:'text/plain', buffer:Buffer.fro
     const grid = await save('预算 - 副本.xlsx');
     await dirty(0);
 
-    // The chooser must keep the existing editors and restore both independently saved files.
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'),page.click('#tabOpen')]);
+    // Only an explicit Open action invokes the picker. Cancelling leaves the
+    // workspace ready for a second choice, and multiple files use it just once.
+    await addWorkspace();
+    const [cancel] = await Promise.all([page.waitForEvent('filechooser'),page.keyboard.press('ControlOrMeta+o')]);
+    await cancel.setFiles([]);
+    assert.equal(await tabs.count(),4);
+    assert(await page.isVisible('#open'));
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'),page.click('#open')]);
     assert(chooser.isMultiple());
     await chooser.setFiles([doc,grid]);
     await count(5);
@@ -153,6 +211,10 @@ const fixture = (name, text) => ({name, mimeType:'text/plain', buffer:Buffer.fro
     await select(0,'write');
     assert.equal(await paper.innerText(),'保留的第一份修改');
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await addWorkspace();
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await tabs.last().locator('.tab-close').click();
+    await count(8);
     // An unsaved background tab must protect the window even on the home screen.
     await page.click('#back');
     await page.waitForSelector('#open');
@@ -174,7 +236,7 @@ const fixture = (name, text) => ({name, mimeType:'text/plain', buffer:Buffer.fro
     assert.equal(await page.locator('#surface iframe').count(),0);
     assert.deepEqual(errors,[]);
     assert.equal(page.context().pages().length,1);
-    console.log('PASS: repeated launches, multi-open, state, independent exports, duplicates, drops, errors and closing');
+    console.log('PASS: workspace tabs, repeated launches, multi-open, state, independent exports, duplicates, drops, errors and closing');
   } catch (error) {
     await page.screenshot({path:path.join(dir,'failure.png')}).catch(() => {});
     console.error({errors,prompts,tabs:await tabs.allTextContents(),toast:await page.textContent('#toast',{timeout:500}).catch(() => '')});
