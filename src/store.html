@@ -38,6 +38,7 @@ nav .gh{padding:7px 14px;border:1px solid var(--hair);border-radius:24px}
 h1{font-size:clamp(38px,4.2vw,56px);font-weight:800;letter-spacing:-.055em;line-height:1.28}
 .hero p{margin:9px 0 24px;font-size:16px;color:#574c3d}
 .hero p b{color:#a23912}
+.steps{margin:14px 0 0;font-size:13px;color:#574c3d}.steps b{color:#a23912}
 #policy{font-size:13px;margin-left:12px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ae876b}
 .find{width:min(485px,57%);gap:12px;background:white;border:1px solid #eddcca;border-radius:14px;height:54px;padding:0 16px;color:#77756c;box-shadow:0 4px 12px #8e4f1110}
 .find:focus-within{box-shadow:0 0 0 3px #f1b393}
@@ -127,6 +128,7 @@ nav .workspace{color:var(--orange)}
 </svg>
 <h1>轻应用商店</h1>
 <p>每款应用都不超过 <b>100 MB</b><span>，按需取用。</span><button id="policy">上架标准</button></p>
+<p class="steps"><b>三步开始：</b>① 用下方搜索或分类找到应用　② 点「打开」直接在浏览器里用，或下载离线/Mac 版　③ 装完先打开这页试一遍。把本页加入收藏或固定到任务栏，下次好找。</p>
 <label class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="search" type="search" aria-label="搜索应用" placeholder="搜索应用、功能或格式" autocomplete="off"><kbd>/</kbd></label>
 </section>
 <div class="line">
@@ -157,7 +159,7 @@ nav .workspace{color:var(--orange)}
 'use strict';
 const apps={{apps}}, maxBytes={{limit}}, repo='https://github.com/aicuc/LightRebuild';
 const $=id=>document.getElementById(id), modal=$('detail'), star=modal.querySelector('.star');
-const rank=['write','grid','slides','pixel','cut','play','LightClean','LightBrowse','HarborSSH','meet','ClipHarbor','ServerKeeper','chapters','trip','laptop','study'];
+const rank=['write','grid','slides','pixel','cut','play','LightClean','HarborSSH','meet','ServerKeeper','chapters','trip','laptop','study'];
 const tabs=[...document.querySelectorAll('.tabs button')];
 const collection='lightrebuild.store.favorites.v1';
 let filter=0, favoritesOnly=false, current=null, fav=new Set();
