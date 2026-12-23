@@ -19,6 +19,8 @@ const base=process.env.BASE||pathToFileURL(path.resolve('docs')+'/').href;
   await p.click('#origin');
   await p.waitForSelector('.card');
   assert.equal(await p.locator('.card').count(),19);
+  assert.equal(await p.locator('.card h3').first().innerText(),'轻写');
+  assert.equal(await p.locator('.card h3').last().innerText(),'构想 LAB');
   await p.locator('.hero a[href="store.html"]').click();
   await p.waitForSelector('article');
   for(const fragment of ['#tools','#more']){
@@ -34,6 +36,9 @@ const base=process.env.BASE||pathToFileURL(path.resolve('docs')+'/').href;
   await p.waitForSelector('article');
   const count=async n=>assert.equal(await p.locator('article').count(),n);
   await count(15);
+  assert.equal(await p.locator('article').first().getAttribute('data-id'),'write');
+  assert.equal(await p.locator('article').last().getAttribute('data-id'),'ideaLab');
+  assert.equal(await p.locator('.tabs button').last().innerText(),'AI 专业应用');
   const lab='https://idea-lab-canvas-518.workspace-750676.chatgpt.site/';
   await p.getByRole('button',{name:'AI 专业应用',exact:true}).click();await count(1);
   const launch=p.locator('[data-id=ideaLab] .get');

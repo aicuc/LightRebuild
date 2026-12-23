@@ -132,7 +132,7 @@ nav .workspace{color:var(--orange)}
 <label class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="search" type="search" aria-label="搜索应用" placeholder="搜索应用、功能或格式" autocomplete="off"><kbd>/</kbd></label>
 </section>
 <div class="line">
-<div class="tabs" role="group" aria-label="应用分类"><button aria-pressed="true">全部</button><button>AI 专业应用</button><button>办公</button><button>创作</button><button>日常</button><button>Mac 原生</button></div>
+<div class="tabs" role="group" aria-label="应用分类"><button aria-pressed="true">全部</button><button>办公</button><button>创作</button><button>日常</button><button>Mac 原生</button><button>AI 专业应用</button></div>
 <div class="tools"><span id="count" role="status"></span><select id="sort" aria-label="排序"><option value="rank">推荐排序</option><option value="size">体积从小到大</option><option value="title">按名称排序</option></select></div></div>
 <div id="list"></div>
 <noscript>请启用 JavaScript，或前往 <a href="projects.html">全部项目</a>。</noscript>
@@ -160,7 +160,7 @@ nav .workspace{color:var(--orange)}
 'use strict';
 const apps={{apps}}, maxBytes={{limit}}, repo='https://github.com/aicuc/LightRebuild';
 const $=id=>document.getElementById(id), modal=$('detail'), star=modal.querySelector('.star');
-const rank=['ideaLab','write','grid','slides','pixel','cut','play','LightClean','HarborSSH','meet','ServerKeeper','chapters','trip','laptop','study'];
+const rank=['write','grid','slides','pixel','cut','play','LightClean','HarborSSH','meet','ServerKeeper','chapters','trip','laptop','study'];
 const tabs=[...document.querySelectorAll('.tabs button')];
 const collection='lightrebuild.store.favorites.v1';
 let filter=0, favoritesOnly=false, current=null, fav=new Set();
