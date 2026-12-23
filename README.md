@@ -10,6 +10,20 @@
 
 <br clear="right">
 
+## 最小应用计划
+
+**你为了做哪一步，才打开那个大软件？** 把这一步告诉我们。我们想和你一起做出打开就能用、用完就能关掉的小工具。
+
+[查看置顶公告](https://github.com/aicuc/LightRebuild/issues/1)　·　[提议一个任务](https://github.com/aicuc/LightRebuild/issues/new?template=idea.yml)　·　[查看开放任务](https://github.com/aicuc/LightRebuild/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22)
+
+| 首批任务 | 你可以怎样参与 |
+| --- | --- |
+| [轻表导出测试 #4](https://github.com/aicuc/LightRebuild/issues/4) | 不用写代码。用示例表格测试引号、换行和空白单元格，留下结果。 |
+| [轻图固定比例裁剪 #3](https://github.com/aicuc/LightRebuild/issues/3) | 给头像和视频封面加入 1∶1、16∶9 两种裁剪比例。 |
+| [字幕校时 #2](https://github.com/aicuc/LightRebuild/issues/2) | 让一整份字幕提前或延后，离线导出新文件。 |
+
+每次只解决一个明确任务。请先看任务评论，再留言认领。单文件网页默认预算为 32 KiB，联网服务和 Mac 工具分别说明依赖与数据去向。[如何参与和验收](CONTRIBUTING.md#最小应用计划)
+
 ## 一个入口，六个工具
 
 将不同格式的文件一起拖进[工作台](https://aicuc.github.io/LightRebuild/workspace/index.html)，每个文件会在同一窗口的独立标签中打开。点击标签栏的「＋」会在同一窗口新建一个工作台标签。从这里新建、打开或拖入文件，第一份文件会在这个标签里打开。按住 Shift 点击「＋」可以另开一个工作台窗口。点击左侧「工作台」返回首页，右侧的数字菜单列出全部标签。按 ⌘ O / Ctrl O 可以直接选文件。
@@ -74,9 +88,14 @@ python3 -m http.server 4286 --bind 127.0.0.1 --directory docs
 
 [进入商店](https://aicuc.github.io/LightRebuild/store.html) 后，可以搜应用名、文件格式或常用软件名，例如 Word、PS、剪映。点击应用图标查看详情、保存离线版或收藏。收藏只保存在当前浏览器。用键盘按 `/` 定位搜索框。
 
-**每款应用的下载文件和解压后文件总大小均不超过 100 MB**（100,000,000 字节）。网页只计算单个 HTML 文件，Mac 版同时核对 ZIP、解压后的文件大小和 SHA-256。限制不含操作系统、浏览器或用户数据。[运行内存单独测量](BENCHMARKS.md)。
+**每款下载版应用的下载文件和解压后文件总大小均不超过 100 MB**（100,000,000 字节）。网页只计算单个 HTML 文件，Mac 版同时核对 ZIP、解压后的文件大小和 SHA-256。限制不含操作系统、浏览器或用户数据。[运行内存单独测量](BENCHMARKS.md)。
 
-首批 16 款含 11 款网页应用及 5 款原生 Mac 应用。拾影 1.0.1 的压缩包约 92 MB，解压后约 143 MB。轻盈代理仅提供源码。两者继续保留在下面的项目目录中。
+商店现有 **15 款应用**，包括 11 款单文件网页工具、3 款 Mac 原生应用和 1 款在线 AI 专业应用。完整项目目录还包含未上架的项目。
+
+- **办公与会议**　用轻写、轻表、轻演处理文档、表格和提案。轻会支持双人通话和屏幕共享。
+- **修图与剪辑**　轻图可读取 PSD 合成图。轻剪截取 MP4 片段，视频章节整理时间戳。
+- **Mac 工具**　轻舟清理查找缓存和大文件，Harbor SSH 双栏传输文件，望台查看主机状态。
+- **商业画布**　[构想 LAB](https://aicuc.github.io/LightRebuild/store.html#ai) 支持商业模式画布与现金流推演。调用云端 AI 时，相关输入会发送给第三方模型服务商，请勿提交机密资料。
 
 ## 今天想完成什么？
 

@@ -1,7 +1,7 @@
-name: 提议下一款小工具
+name: 提议下一款小工具（最小应用计划）
 description: 描述一个经常重复的小任务，或者一个你觉得可以删掉的步骤。
 title: "[提案] "
-labels: ["enhancement"]
+labels: ["enhancement", "最小应用计划"]
 body:
   - type: textarea
     id: task
@@ -22,3 +22,9 @@ body:
     attributes:
       label: 哪些功能可以舍弃？有什么设备或资源限制？
       placeholder: 例如，只需要在旧 Mac 上离线运行，不需要账户、云盘或 OCR。
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 怎样才算做好了？
+      description: 举一个可重复检查的例子。也可以写下哪种情况必须提醒用户。
+      placeholder: 例如，在断网时把字幕整体延后 500 毫秒，文字不变，原文件仍保留。
