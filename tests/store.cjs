@@ -18,7 +18,7 @@ const base=process.env.BASE||pathToFileURL(path.resolve('docs')+'/').href;
   assert.equal(await p.locator('h1').innerText(),'轻应用商店');
   await p.click('#origin');
   await p.waitForSelector('.card');
-  assert.equal(await p.locator('.card').count(),18);
+  assert.equal(await p.locator('.card').count(),19);
   await p.locator('.hero a[href="store.html"]').click();
   await p.waitForSelector('article');
   for(const fragment of ['#tools','#more']){
@@ -33,18 +33,28 @@ const base=process.env.BASE||pathToFileURL(path.resolve('docs')+'/').href;
   }
   await p.waitForSelector('article');
   const count=async n=>assert.equal(await p.locator('article').count(),n);
-  await count(16);
+  await count(15);
+  const lab='https://idea-lab-canvas-518.workspace-750676.chatgpt.site/';
+  await p.getByRole('button',{name:'AI 专业应用',exact:true}).click();await count(1);
+  const launch=p.locator('[data-id=ideaLab] .get');
+  assert.equal(await launch.getAttribute('href'),lab);
+  assert.equal(await launch.getAttribute('target'),'_blank');
+  await p.click('[data-id=ideaLab] .info');
+  assert.equal(await p.locator('#detail .main').getAttribute('href'),lab);
+  assert.equal(await p.locator('#detail [download], #detail details:visible, #source:visible').count(),0);
+  await p.keyboard.press('Escape');
+  await p.getByRole('button',{name:'全部',exact:true}).click();
   for(const w of [320,375,390,720,980,1240]){
    await p.setViewportSize({width:w,height:800});
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   }
   await p.keyboard.press('/');assert.equal(await p.evaluate(()=>document.activeElement.id),'search');
-  for(const [q,id] of [['Word','write'],['Excel','grid'],['PS','pixel'],['剪映','cut'],['mac 清理','LightClean']]){
+  for(const [q,id] of [['构想LAB','ideaLab'],['商业画布','ideaLab'],['Word','write'],['Excel','grid'],['PS','pixel'],['剪映','cut'],['mac 清理','LightClean']]){
    await p.fill('#search',q);await count(1);assert.equal(await p.locator('article').getAttribute('data-id'),id);
   }
   await p.fill('#search','empty___');await count(0);await p.click('#reset');
-  await p.getByRole('button',{name:'Mac 原生',exact:true}).click();await count(5);
-  for(const a of require('../src/catalog.json').filter(a=>a.asset)){
+  await p.getByRole('button',{name:'Mac 原生',exact:true}).click();await count(3);
+  for(const a of require('../src/catalog.json').filter(a=>a.asset&&!a.sourceOnly)){
    await p.click('[data-id="'+a.id+'"] .get');
    assert.equal(await p.locator('#name').textContent(),a.title);
    const href=await p.locator('#detail .main').getAttribute('href');
@@ -80,6 +90,6 @@ const base=process.env.BASE||pathToFileURL(path.resolve('docs')+'/').href;
    await p.click('#home');
    await p.waitForSelector('#open');assert.equal(p.url(),base+'workspace/index.html');
   }
-  assert.deepEqual(errors,[]);console.log('PASS: discovery, 16 listings, search, favorites, mobile, 5 Mac links, 10 verified HTML files, live launch');
+  assert.deepEqual(errors,[]);console.log('PASS: discovery, 15 listings, search, favorites, mobile, 3 Mac links, 10 verified HTML files, live launch');
  }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

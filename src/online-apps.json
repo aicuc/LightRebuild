@@ -1,0 +1,12 @@
+[
+  {
+    "id": "ideaLab",
+    "title": "构想 LAB",
+    "en": "Idea Lab",
+    "group": "AI 专业应用",
+    "color": "#6045e6",
+    "online": "https://idea-lab-canvas-518.workspace-750676.chatgpt.site/",
+    "desc": "输入一句创业想法，生成商业模式画布。试着调整定价、比较现金流，再让 AI 投资人追问你的方案。",
+    "format": "商业画布 · 财务推演 · 路演练习 · 工作坊"
+  }
+]

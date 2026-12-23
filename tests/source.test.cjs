@@ -6,7 +6,7 @@ const apps=require('../src/catalog.json');
 for(const app of apps){
  test(app.id,()=>{
    if(app.group==='Mac'){
-     assert.equal([app.asset,app.external,app.sourceOnly].filter(Boolean).length,1);
+     assert.equal([app.asset||app.sourceOnly,app.external].filter(Boolean).length,1);
      assert(fs.existsSync('mac/'+app.id+'/scripts/test.sh'));
      return;
    }

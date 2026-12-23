@@ -9,10 +9,16 @@ src = root / 'src'
 docs = root / 'docs'
 (docs/'apps').mkdir(exist_ok=True, parents=True)
 apps = json.loads((src/'catalog.json').read_text())
+# Hosted apps have no downloadable artifact or offline size budget.
+online = json.loads((src/'online-apps.json').read_text())
+for app in online:
+    if not app['online'].startswith('https://'):
+        raise ValueError('Online apps require HTTPS')
+apps.extend(online)
 icons = json.loads((src/'icons.json').read_text())
 for app in apps:
     app['icon'] = icons[app['id']]
-    if app['group'] == 'Mac':
+    if app['group'] == 'Mac' or app.get('online'):
         continue
     name = app['id']
     page = src / ('planner.html' if app.get('planner') else f'{name}.html')

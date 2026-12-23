@@ -93,7 +93,9 @@ def storefront(apps, docs):
         if app.get('sourceOnly') or app.get('external'):
             continue
         item = dict(app)
-        if app['group'] == 'Mac':
+        if app.get('online'):
+            item['url'] = app['online']
+        elif app['group'] == 'Mac':
             item.update(lock['files'][app['asset']])
             item.update(url=release_url(lock['tag'], app['asset']), release=lock['tag'])
         else:

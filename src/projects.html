@@ -34,7 +34,7 @@ em{color:var(--accent);font-style:normal}
 .actions{gap:12px;margin-top:26px}
 .section-title{padding:23px 0;border-top:1px solid var(--line);gap:16px;flex-wrap:wrap}
 h2{font-size:26px;letter-spacing:-.04em}h2 small{font:500 14px monospace;vertical-align:top;color:var(--accent);margin-left:9px}
-.filters{gap:5px}.filters button{font-size:14px;border-radius:7px;padding:6px 15px}
+.filters{gap:5px;flex-wrap:wrap}.filters button{font-size:14px;border-radius:7px;padding:6px 15px}
 .filters button:hover{background:#efefe9}.filters [aria-pressed=true]{background:var(--ink);color:white}
 #cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .card,.invite{display:flex;flex-direction:column;background:white;border:1px solid var(--line);padding:24px;border-radius:15px}
@@ -78,11 +78,11 @@ footer{padding:26px 0 44px;border-top:1px solid var(--line);gap:16px;flex-wrap:w
 <div class="actions"><a href="store.html" class="btn dark">进入应用商店　→</a><a class="btn" href="https://github.com/aicuc/LightRebuild/issues/new?template=idea.yml">＋ 提议下一款</a></div></div>
 <img src="flight.svg" alt="一架橙色纸飞机从层叠的软件窗口中飞出">
 </section>
-<section id="tools"><div class="section-title"><h2>工具目录<small id="count">18</small></h2>
-<div class="filters" role="group" aria-label="筛选工具"><button aria-pressed="true">全部</button><button aria-pressed="false">办公</button><button aria-pressed="false">创作</button><button aria-pressed="false">日常</button><button aria-pressed="false">Mac 原生</button></div></div>
+<section id="tools"><div class="section-title"><h2>工具目录<small id="count">19</small></h2>
+<div class="filters" role="group" aria-label="筛选工具"><button aria-pressed="true">全部</button><button aria-pressed="false">AI 专业应用</button><button aria-pressed="false">办公</button><button aria-pressed="false">创作</button><button aria-pressed="false">日常</button><button aria-pressed="false">Mac 原生</button></div></div>
 <div id="cards"></div>
 <noscript>请启用 JavaScript 或从 <a href="https://github.com/aicuc/LightRebuild">GitHub 项目页</a>下载。</noscript>
-<p class="note">网页标注单个 HTML 的大小。轻会需联网，其他网页工具支持离线处理。Mac 标注 ZIP 大小，下载版使用临时签名，未经 Apple 公证。拾影由原站提供，轻盈代理仅提供源码。<a href="https://github.com/aicuc/LightRebuild/blob/main/BENCHMARKS.md">查看测量方法</a></p></section>
+<p class="note">AI 专业应用需联网。单文件网页标注 HTML 大小，除轻会外均支持离线处理。Mac 标注 ZIP 大小，下载版使用临时签名，未经 Apple 公证。拾影由原站提供，轻盈代理仅提供源码。<a href="https://github.com/aicuc/LightRebuild/blob/main/BENCHMARKS.md">查看测量方法</a></p></section>
 <section id="more"><h2>更多作品<small>07</small></h2>
 <p>以下作品由各自的站点提供，打开时需要联网，不包含在离线包中。</p>
 <div class="links">
@@ -102,18 +102,19 @@ const repo='https://github.com/aicuc/LightRebuild';
 const cards=document.getElementById('cards');
 function render(group){
   cards.replaceChildren();let n=0;
-  const order=['write','slides','grid','pixel','cut','play','LightBrowse','meet'];
+  const order=['ideaLab','write','slides','grid','pixel','cut','play','LightBrowse','meet'];
   const ranked=apps.map((a,i)=>({a,i,rank:order.includes(a.id)?order.indexOf(a.id):i+20}));
   ranked.sort((x,y)=>x.rank-y.rank).forEach(({a,i})=>{
     if(group!=='全部'&&!group.startsWith(a.group))return;
     n++;
     const card=document.createElement('article'),url='apps/'+a.id+'.html';
     card.className='card';card.style.setProperty('--tone',a.color);
-    const size=a.bytes?(a.bytes<1048576?(a.bytes/1024).toFixed(1)+' KiB':(a.bytes/1048576).toFixed(2)+' MiB'):'源码版';
+    const size=a.online?'在线体验':a.bytes?(a.bytes<1048576?(a.bytes/1024).toFixed(1)+' KiB':(a.bytes/1048576).toFixed(2)+' MiB'):'源码版';
     card.innerHTML=`<div class="top"><div class="icon"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${a.icon}"/></svg></div>
     <div><h3>${a.title}</h3><span class="sub">${a.en}</span></div><span class="size">${size}</span></div>
     <p>${a.desc}</p><div class="meta">${a.format}</div><div class="bottom">`+
-    (a.group==='Mac'?
+    (a.online?`<a href="${a.online}" target="_blank" rel="noopener noreferrer">立即体验 ↗</a>`:
+      a.group==='Mac'?
       (a.sourceOnly?`<a href="${repo}/tree/main/mac/${a.id}">源码与构建指南 ↗</a>`:
       `<a href="${a.external||repo+'/releases/latest/download/'+a.asset}">${a.external?'原站下载 ↓':'下载 Mac 版 ↓'}</a><a href="${repo}/tree/main/mac/${a.id}">说明与源码 ↗</a>`):
       `<a href="${url}">打开工具 →</a><a href="${url}" download="${a.id}.html">${a.id==='meet'?'下载页面':'下载离线版'}</a><a href="${repo}/blob/main/src/${a.id}.${a.planner?'js':'html'}">源码 ↗</a>`)+'</div>';

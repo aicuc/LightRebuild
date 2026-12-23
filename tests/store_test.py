@@ -49,6 +49,10 @@ class StoreTests(unittest.TestCase):
         page = (ROOT/'docs/store.html').read_text()
         items, _ = json.JSONDecoder().raw_decode(page.split('const apps=', 1)[1])
         catalog = json.loads((store.SRC/'catalog.json').read_text())
+        online = json.loads((store.SRC/'online-apps.json').read_text())
+        self.assertEqual({a['id']:a['url'] for a in items if a.get('online')},
+                         {a['id']:a['online'] for a in online})
+        items = [a for a in items if not a.get('online')]
         self.assertEqual({a['id'] for a in items},
                          {a['id'] for a in catalog if not a.get('sourceOnly') and not a.get('external')})
         for app in items:
