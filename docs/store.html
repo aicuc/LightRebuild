@@ -93,11 +93,12 @@ summary{cursor:pointer}code{word-break:break-all;display:block;padding:8px 0;use
 @media(max-width:375px){nav{gap:10px;font-size:12px}.logo{gap:6px}.logo img{width:26px}.art{right:-64px;height:109px}.tabs button{padding:6px 1px}.logo{font-size:18px}.hero h1{font-size:29px}.desc{font-size:11.5px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 nav .workspace{color:var(--orange)}
+#lang{padding:7px 12px;border:1px solid var(--hair);border-radius:24px;font-weight:600}
 @media(max-width:530px){nav{gap:12px}#origin{display:none}}
 @media(max-width:360px){nav{gap:8px}.logo{font-size:16px}nav .heart{display:none}}
 </style>
 <header><a class="logo" href="index.html"><img src="mark.svg" alt="">LightRebuild</a>
-<nav><a class="workspace" href="workspace/index.html">工作台</a><a id="origin" href="projects.html">全部项目</a><button id="saved" aria-pressed="false"><svg aria-hidden="true" class="heart" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 21 3.5 12A5.6 5.6 0 0 1 12 4.7 5.6 5.6 0 0 1 20.5 12Z"/></svg>我的收藏 <span id="favnum"></span></button><a class="gh" href="https://github.com/aicuc/LightRebuild">GitHub ↗</a></nav></header>
+<nav><a class="workspace" href="workspace/index.html">工作台</a><a id="origin" href="projects.html">全部项目</a><button id="saved" aria-pressed="false"><svg aria-hidden="true" class="heart" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 21 3.5 12A5.6 5.6 0 0 1 12 4.7 5.6 5.6 0 0 1 20.5 12Z"/></svg><span id="saved-label">我的收藏</span> <span id="favnum"></span></button><button id="lang" aria-label="Switch to English">EN</button><a class="gh" href="https://github.com/aicuc/LightRebuild">GitHub ↗</a></nav></header>
 <main>
 <section class="hero">
 <svg class="art" viewBox="0 0 640 270" aria-hidden="true">
@@ -126,32 +127,33 @@ nav .workspace{color:var(--orange)}
 <use href="#cloud" transform="translate(399 198) scale(.61)"/>
 <path d="M255 38l6 6 10-6m-3 14 5 4 7-5m281 103 9 6 10-10" stroke="#8e4d28" fill="none" stroke-width="2.5" stroke-linecap="round"/>
 </svg>
-<h1>轻应用商店</h1>
-<p>下载版不超过 <b>100 MB</b><span>，按需取用。</span><button id="policy">上架标准</button></p>
-<p class="steps"><b>三步开始：</b>① 搜索或选分类　② 点「立即体验」或「打开」　③ 收藏常用应用</p>
+<h1 id="hero-title">轻应用商店</h1>
+<p><span id="hero-line">下载版不超过</span> <b>100 MB</b><span id="hero-tail">，按需取用。</span><button id="policy">上架标准</button></p>
+<p class="steps" id="steps"><b>三步开始：</b>① 搜索或选分类　② 点「立即体验」或「打开」　③ 收藏常用应用</p>
 <label class="find"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="search" type="search" aria-label="搜索应用" placeholder="搜索应用、功能或格式" autocomplete="off"><kbd>/</kbd></label>
 </section>
 <div class="line">
-<div class="tabs" role="group" aria-label="应用分类"><button aria-pressed="true">全部</button><button>办公</button><button>创作</button><button>日常</button><button>Mac 原生</button><button>AI 专业应用</button></div>
+<div class="tabs" role="group" aria-label="应用分类"><button data-group="" aria-pressed="true">全部</button><button data-group="办公">办公</button><button data-group="创作">创作</button><button data-group="日常">日常</button><button data-group="Mac">Mac 原生</button><button data-group="AI 专业应用">AI 专业应用</button></div>
 <div class="tools"><span id="count" role="status"></span><select id="sort" aria-label="排序"><option value="rank">推荐排序</option><option value="size">体积从小到大</option><option value="title">按名称排序</option></select></div></div>
 <div id="list"></div>
 <noscript>请启用 JavaScript，或前往 <a href="projects.html">全部项目</a>。</noscript>
 <section id="empty" hidden><h2></h2><p></p><button class="btn" style="margin:auto" id="reset">查看全部应用</button></section>
 </main>
-<footer><span>LightRebuild　/　轻重构</span><button id="about">上架标准</button><a href="https://github.com/aicuc/LightRebuild/issues/new?template=idea.yml">提议新应用 ↗</a><a href="projects.html">全部项目 ↗</a></footer>
+<footer><span id="foot-brand">LightRebuild　/　轻重构</span><button id="about">上架标准</button><a id="suggest" href="https://github.com/aicuc/LightRebuild/issues/new?template=idea.yml">提议新应用 ↗</a><a id="foot-projects" href="projects.html">全部项目 ↗</a></footer>
 <dialog id="rules" aria-labelledby="rule-title"><button class="close" aria-label="关闭">✕</button>
-<h2 id="rule-title">上架标准</h2>
+<div id="rules-body"><h2 id="rule-title">上架标准</h2>
 <h3>下载版最多 100 MB</h3><p>下载文件和解压后的文件总大小都不能超过 100,000,000 字节。上架只收可直接使用的版本。未核验的外部安装包和纯源码项目保留在「全部项目」。</p>
 <h3>AI 专业应用</h3><p>点击「立即体验」在新标签页打开在线服务，需联网。使用云端 AI 前请查看应用的数据说明。</p>
 <h3>单文件网页应用</h3><p>下载一个 HTML 文件即可。轻会需要联网，其余网页工具可以离线打开。文件大小不含浏览器、个人文件或缓存。</p>
 <h3>Mac 原生应用</h3><p>适用于 Apple Silicon 和 macOS 14 及以上。详情中可查看 ZIP 大小、解压后大小和 SHA-256 校验值。应用使用临时签名，未经 Apple 公证。</p>
 <h3>运行内存</h3><p>100 MB 限制针对应用文件。运行内存取决于设备、浏览器和处理的内容。</p><a class="link" href="https://github.com/aicuc/LightRebuild/blob/main/BENCHMARKS.md">查看内存实测 ↗</a>
+</div>
 </dialog>
 <dialog id="detail" aria-labelledby="name">
 <button class="close" aria-label="关闭">✕</button>
 <div class="dialog-head"><span id="picture"></span><div><h2 id="name"></h2><div id="en" class="meta"></div></div><button class="star" aria-label="收藏"></button></div>
 <p id="description"></p><div class="facts"></div><p id="info" class="help"></p>
-<details><summary>查看 SHA-256 校验值</summary><code id="hash"></code></details>
+<details><summary id="hash-label">查看 SHA-256 校验值</summary><code id="hash"></code></details>
 <div class="action"></div><a class="link" id="source">使用说明与源码 ↗</a>
 </dialog>
 
@@ -162,6 +164,71 @@ const apps=[{"id":"write","title":"轻写","en":"Write","color":"#325fc1","group
 const $=id=>document.getElementById(id), modal=$('detail'), star=modal.querySelector('.star');
 const rank=['write','grid','slides','pixel','cut','play','LightClean','HarborSSH','meet','ServerKeeper','chapters','trip','laptop','study'];
 const tabs=[...document.querySelectorAll('.tabs button')];
+// ---- i18n: stored choice wins, otherwise follow the browser language ----
+let lang='zh';
+try{lang=localStorage.getItem('lightrebuild.lang')||((navigator.language||'zh').toLowerCase().startsWith('zh')?'zh':'en')}catch{}
+if(lang!=='en')lang='zh';
+const L=(zh,en)=>lang==='en'?en:zh;
+const groupEn={'办公':'Office','创作':'Create','日常':'Everyday','Mac':'Mac Native','AI 专业应用':'AI Pro Apps'};
+const appEn={
+ write:['Writing & document layout','Open a Word document, edit headings and paragraphs, keep basic emphasis, save as DOCX.','DOCX is best for body text and headings. Tables become text; images, headers and comments are not kept.','DOCX · HTML · TXT · PDF'],
+ slides:['Make & present slides','Extract PPTX text page by page, edit the outline, switch colour themes, export an editable deck.','The single-file version suits building a new deck from an outline. To open an existing PPTX with its layout, use the Workspace.','PPTX · Present · PDF'],
+ grid:['Spreadsheets & formulas','Open multiple sheets, edit data, recalculate basic formulas, save as XLSX or CSV.','Up to 32 sheets, 2,000 rows × 26 columns each. Complex formulas may keep only cached results or text.','XLSX · CSV · TSV · Formulas'],
+ pixel:['Crop & adjust images','Open a PSD composite, crop or adjust brightness, save as a flat PSD or common image.','Images up to 16 megapixels. PSD reads the composite only; export is flat on white, without layers or transparency.','PSD · PNG · JPEG · WebP'],
+ cut:['Losslessly trim MP4 clips','Mark start and end points, preview, and cut a short clip with original audio or muted.','For ordinary H.264 MP4. Output may include keyframes or audio outside the selection; do not use it to remove sensitive content.','MP4 · Original-codec trim'],
+ chapters:['Organise video timestamps','Turn timestamp notes into searchable chapters. Paste a Bilibili video URL to jump to the right moment.','Chapters can be organised offline. Opening a Bilibili link needs a connection.','Timestamps · Search · TXT'],
+ trip:['Shortlist backup plans','Plans changed? Filter places you can still visit by opening status, extra budget and time.','Filters by the budget and opening status you enter; it does not check live weather or opening hours.','Plan filter · TXT'],
+ laptop:['Compare laptop costs','Put repair, second-hand and buying new side by side: upfront cost, net spend and waiting time.','Calculates from the quotes and repair costs you enter; it does not fetch live prices.','Option comparison · TXT'],
+ study:['Plan exam revision','Enter accuracy and importance per question type, and split today\u2019s revision into five-minute rounds.','Allocates time by accuracy and importance. Export your plan before closing the page.','Time allocation · TXT'],
+ play:['Speed playback & subtitles','Drop in local videos and play them back to back, change speed, add subtitles, or open picture-in-picture.','Local playback; format support depends on the browser. SRT or VTT subtitles can be loaded.','MP4 · WebM · SRT / VTT'],
+ meet:['Two-person calls & screen share','Invite one person to a direct call and share your screen. For group meetings, switch to Jitsi.','Use the HTTPS page and exchange invite/reply codes privately. Public STUN, no relay, so some networks may not connect. Group entry is provided by Jitsi.','Online · WebRTC · Direct 1-to-1'],
+ LightClean:['Find caches & large files','See what caches, logs and large files take up, confirm each item, then move it to the Trash.','Check paths and contents before cleaning. Selected items go to the Trash by default.','macOS 14+ · Apple Silicon'],
+ HarborSSH:['Terminal & dual-pane file transfer','Transfer files between this Mac and a server, open a terminal, or edit remote text directly.','On first connection, verify the host fingerprint through a trusted channel.','macOS 14+ · Apple Silicon'],
+ ServerKeeper:['Check server status','View a Linux host\u2019s load, memory, disk and services over SSH, with no remote agent to install.','Status is fetched over SSH; nothing is installed on the remote host. Verify the fingerprint on first connection.','macOS 14+ · Apple Silicon'],
+ ideaLab:['Business canvas & venture simulation','Enter a startup idea and generate a business model canvas. Adjust pricing, compare cash flow, then let an AI investor challenge your plan.','Personal projects stay in your browser. With cloud AI, relevant input is sent to a third-party model provider; do not enter private or confidential information.','Business canvas · Financial modelling · Pitch practice · Workshop']
+};
+const name=a=>lang==='en'?(a.id==='HarborSSH'?'Harbor SSH':a.en):a.title;
+const label=a=>lang==='en'&&appEn[a.id]?appEn[a.id][0]:a.label;
+const desc=a=>lang==='en'&&appEn[a.id]?appEn[a.id][1]:a.desc;
+const note=a=>lang==='en'&&appEn[a.id]?appEn[a.id][2]:a.note;
+const format=a=>lang==='en'&&appEn[a.id]?appEn[a.id][3]:a.format;
+const rulesEn=`<h2 id="rule-title">Listing standards</h2>
+<h3>Downloads capped at 100 MB</h3><p>Both the download and the extracted files must stay under 100,000,000 bytes. Only ready-to-use builds are listed. Unverified external installers and source-only projects stay under “All projects”.</p>
+<h3>AI Pro Apps</h3><p>“Try it” opens the online service in a new tab; a connection is required. Check the app\u2019s data notes before using cloud AI.</p>
+<h3>Single-file web apps</h3><p>Download one HTML file and go. Meet needs a connection; the other web tools open offline. File size excludes the browser, your files and caches.</p>
+<h3>Native Mac apps</h3><p>For Apple Silicon and macOS 14 or later. Details show ZIP size, extracted size and the SHA-256 checksum. Apps are ad-hoc signed, not notarized by Apple.</p>
+<h3>Memory use</h3><p>The 100 MB cap covers app files. Runtime memory depends on your device, browser and content.</p><a class="link" href="https://github.com/aicuc/LightRebuild/blob/main/BENCHMARKS.md">See memory benchmarks ↗</a>`;
+const rulesZh=$('rules-body').innerHTML;
+function applyLang(){
+  document.documentElement.lang=lang==='en'?'en':'zh-CN';
+  document.title=L('轻应用商店 · LightRebuild','Light App Store · LightRebuild');
+  document.querySelector('meta[name=description]').content=L('轻重构的轻应用商店。在线体验 AI 专业应用。下载版不超过 100 MB。在线试用、离线保存或下载原生 Mac 版。','The LightRebuild app store. Try AI pro apps online. Every download is under 100 MB: use online, save offline, or get the native Mac build.');
+  $('lang').textContent=L('EN','中文');
+  $('lang').setAttribute('aria-label',L('Switch to English','切换到中文'));
+  document.querySelector('nav .workspace').textContent=L('工作台','Workspace');
+  $('origin').textContent=L('全部项目','All projects');
+  $('saved-label').textContent=L('我的收藏','Saved');
+  $('hero-title').textContent=L('轻应用商店','Light App Store');
+  $('hero-line').textContent=L('下载版不超过','Every download under');
+  $('hero-tail').textContent=L('，按需取用。',', on demand.');
+  $('policy').textContent=$('about').textContent=L('上架标准','Listing standards');
+  $('steps').innerHTML=L('<b>三步开始：</b>① 搜索或选分类　② 点「立即体验」或「打开」　③ 收藏常用应用','<b>Three steps:</b> ① Search or pick a category　② Tap “Try it” or “Open”　③ Save your favourites');
+  $('search').placeholder=L('搜索应用、功能或格式','Search apps, features or formats');
+  $('search').setAttribute('aria-label',L('搜索应用','Search apps'));
+  document.querySelector('.tabs').setAttribute('aria-label',L('应用分类','App categories'));
+  tabs.forEach(b=>b.textContent=b.dataset.group?L(b.dataset.group==='Mac'?'Mac 原生':b.dataset.group,groupEn[b.dataset.group]):L('全部','All'));
+  $('sort').setAttribute('aria-label',L('排序','Sort'));
+  [...$('sort').options].forEach(o=>o.textContent={rank:L('推荐排序','Recommended'),size:L('体积从小到大','Smallest first'),title:L('按名称排序','By name')}[o.value]);
+  $('reset').textContent=L('查看全部应用','View all apps');
+  $('foot-brand').textContent=L('LightRebuild　/　轻重构','LightRebuild');
+  $('suggest').textContent=L('提议新应用 ↗','Suggest an app ↗');
+  $('foot-projects').textContent=L('全部项目 ↗','All projects ↗');
+  $('hash-label').textContent=L('查看 SHA-256 校验值','View SHA-256 checksum');
+  document.querySelectorAll('.close').forEach(b=>b.setAttribute('aria-label',L('关闭','Close')));
+  $('rules-body').innerHTML=lang==='en'?rulesEn:rulesZh;
+}
+$('lang').onclick=()=>{lang=lang==='en'?'zh':'en';try{localStorage.setItem('lightrebuild.lang',lang)}catch{}applyLang();render()};
+
 const collection='lightrebuild.store.favorites.v1';
 let filter=0, favoritesOnly=false, current=null, fav=new Set();
 try{
@@ -176,7 +243,7 @@ const local=location.protocol==='file:';
 const offlineMeet=a=>a.id==='meet'&&local;
 const href=a=>offlineMeet(a)?'https://aicuc.github.io/LightRebuild/apps/meet.html':a.url;
 const sorted=a=>rank.includes(a.id)?rank.indexOf(a.id):rank.length;
-const platform=a=>a.online?a.group+' · 需联网':mac(a)?'Mac 原生':a.id==='meet'?'网页 · 需联网':'网页 · 可离线';
+const platform=a=>a.online?L(a.group,groupEn[a.group]||a.group)+' · '+L('需联网','Online'):mac(a)?L('Mac 原生','Native Mac'):a.id==='meet'?L('网页 · 需联网','Web · Online'):L('网页 · 可离线','Web · Offline');
 function node(tag,cls,text){
   const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el;
 }
@@ -189,7 +256,7 @@ function icon(a){
 }
 function link(a,label,classes,download){
   const l=node('a',classes,label);
-  l.href=download?a.url:href(a);l.setAttribute('aria-label',label+' '+a.title);
+  l.href=download?a.url:href(a);l.setAttribute('aria-label',label+' '+name(a));
   if(a.online){l.target='_blank';l.rel='noopener noreferrer'}
   if(download)l.download=a.asset||a.id+'.html';
   return l;
@@ -201,46 +268,46 @@ function render(){
   tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===filter));
   const list=visible.filter(a=>{
     if(favoritesOnly&&!fav.has(a.id))return false;
-    if(filter&&!tabs[filter].textContent.startsWith(a.group))return false;
-    const keywords=[a.title,a.en,a.label,a.desc,a.format,a.group,a.keywords,platform(a)].join(' ').toLowerCase();
+    if(filter&&tabs[filter].dataset.group!==a.group)return false;
+    const keywords=[a.title,a.en,a.label,a.desc,a.format,a.group,a.keywords,platform(a),...(appEn[a.id]||[]),groupEn[a.group]||''].join(' ').toLowerCase();
     return terms.every(t=>t==='ps'?a.id==='pixel':keywords.includes(t));
   });
   const mode=$('sort').value;
-  list.sort((a,b)=>mode==='size'?(a.bytes??Infinity)-(b.bytes??Infinity):mode==='title'?a.title.localeCompare(b.title,'zh-CN'):sorted(a)-sorted(b));
-  $('count').textContent=(favoritesOnly?'收藏中 · ':'')+list.length+' 款应用';
+  list.sort((a,b)=>mode==='size'?(a.bytes??Infinity)-(b.bytes??Infinity):mode==='title'?name(a).localeCompare(name(b),lang==='en'?'en':'zh-CN'):sorted(a)-sorted(b));
+  $('count').textContent=(favoritesOnly?L('收藏中 · ','Saved · '):'')+list.length+L(' 款应用',' apps');
   $('list').replaceChildren();
   for(const a of list){
     const card=node('article');card.dataset.id=a.id;
-    const info=node('button','info');info.setAttribute('aria-label','查看'+a.title+'详情');
-    const copy=node('span'),title=node('span','title',a.title);
+    const info=node('button','info');info.setAttribute('aria-label',L('查看'+a.title+'详情','View '+name(a)+' details'));
+    const copy=node('span'),title=node('span','title',name(a));
     if(fav.has(a.id)){const heart=node('span',null,' ♥');heart.style.color='var(--orange)';title.append(heart)}
-    copy.append(title,node('span','desc',a.label),node('span','platform',platform(a)));
+    copy.append(title,node('span','desc',label(a)),node('span','platform',platform(a)));
     info.append(icon(a),copy);
     info.onclick=()=>openApp(a);
     const side=node('div','side');
-    const button=mac(a)?node('button','get','获取'):link(a,a.online?'立即体验':'打开','get',false);
-    if(mac(a)){button.onclick=info.onclick;button.setAttribute('aria-label','获取 '+a.title)}
-    side.append(button,node('span','size',a.online?'免登录':size(a.bytes)));
+    const button=mac(a)?node('button','get',L('获取','Get')):link(a,a.online?L('立即体验','Try it'):L('打开','Open'),'get',false);
+    if(mac(a)){button.onclick=info.onclick;button.setAttribute('aria-label',L('获取 ','Get ')+name(a))}
+    side.append(button,node('span','size',a.online?L('免登录','No sign-in'):size(a.bytes)));
     card.append(info,side);$('list').append(card);
   }
   $('empty').hidden=!!list.length;
   const none=favoritesOnly&&!fav.size;
-  $('empty').querySelector('h2').textContent=none?'还没有收藏':'没有匹配的应用';
-  $('empty').querySelector('p').textContent=none?'点击应用名称，再点爱心，就能在这里找到它。':'换个关键词，或查看全部分类。';
+  $('empty').querySelector('h2').textContent=none?L('还没有收藏','Nothing saved yet'):L('没有匹配的应用','No matching apps');
+  $('empty').querySelector('p').textContent=none?L('点击应用名称，再点爱心，就能在这里找到它。','Tap an app name, then the heart, and it will show up here.'):L('换个关键词，或查看全部分类。','Try another keyword, or browse all categories.');
 }
 function favoriteLabel(){
   const yes=fav.has(current.id);
-  star.setAttribute('aria-pressed',yes);star.title=yes?'取消收藏':'收藏到本机';star.setAttribute('aria-label',star.title);
+  star.setAttribute('aria-pressed',yes);star.title=yes?L('取消收藏','Remove from saved'):L('收藏到本机','Save on this device');star.setAttribute('aria-label',star.title);
 }
 function openApp(a){
   current=a;
-  $('picture').replaceChildren(icon(a));$('name').textContent=a.title;
-  $('en').textContent=a.en+' · '+platform(a);
-  $('description').textContent=a.desc;
+  $('picture').replaceChildren(icon(a));$('name').textContent=name(a);
+  $('en').textContent=(lang==='en'?a.title:a.en)+' · '+platform(a);
+  $('description').textContent=desc(a);
   const facts=modal.querySelector('.facts');facts.replaceChildren();
-  const rows=a.online?[['使用方式','免登录，无需下载模型'],['支持功能',a.format]]:
-    mac(a)?[['支持系统',a.format],['下载大小',size(a.bytes)+' · ZIP'],['解压后',size(a.unpacked)],['发布版本',a.release]]:
-    [['文件大小',size(a.bytes)+' · HTML'],['支持功能',a.format]];
+  const rows=a.online?[[L('使用方式','How it works'),L('免登录，无需下载模型','No sign-in, no model to download')],[L('支持功能','Features'),format(a)]]:
+    mac(a)?[[L('支持系统','System'),format(a)],[L('下载大小','Download'),size(a.bytes)+' · ZIP'],[L('解压后','Extracted'),size(a.unpacked)],[L('发布版本','Release'),a.release]]:
+    [[L('文件大小','File size'),size(a.bytes)+' · HTML'],[L('支持功能','Features'),format(a)]];
   for(const [key,value] of rows){
     const row=node('div');row.append(node('span',null,key),node('b',null,value));facts.append(row);
   }
@@ -248,23 +315,23 @@ function openApp(a){
   modal.querySelector('details').hidden=!!a.online;
   $('source').hidden=!!a.online;
   modal.querySelector('details').open=false;
-  $('info').textContent=a.note+(mac(a)?' 使用临时签名，未经 Apple 公证，系统可能拦截首次启动。':'');
+  $('info').textContent=note(a)+(mac(a)?L(' 使用临时签名，未经 Apple 公证，系统可能拦截首次启动。',' Ad-hoc signed and not notarized by Apple; macOS may block the first launch.'):'' );
   const actions=modal.querySelector('.action');actions.replaceChildren();
-  if(a.online)actions.append(link(a,'立即体验 ↗','btn main',false));
-  else if(mac(a))actions.append(link(a,'下载 Mac 版 ↓','btn main',true));
+  if(a.online)actions.append(link(a,L('立即体验 ↗','Try it ↗'),'btn main',false));
+  else if(mac(a))actions.append(link(a,L('下载 Mac 版 ↓','Download for Mac ↓'),'btn main',true));
   else{
-    actions.append(link(a,local?(a.id==='meet'?'在线打开':'打开本地应用'):'打开应用','btn main',false));
-    if(!local&&a.id!=='meet')actions.append(link(a,'下载离线版 ↓','btn',true));
+    actions.append(link(a,local?(a.id==='meet'?L('在线打开','Open online'):L('打开本地应用','Open local app')):L('打开应用','Open app'),'btn main',false));
+    if(!local&&a.id!=='meet')actions.append(link(a,L('下载离线版 ↓','Download offline ↓'),'btn',true));
   }
   $('source').href=repo+(mac(a)?'/tree/main/mac/'+a.id:'/blob/main/src/'+a.id+(a.planner?'.js':'.html'));
-  $('source').textContent=mac(a)?'使用说明与源码 ↗':'查看源码 ↗';
+  $('source').textContent=mac(a)?L('使用说明与源码 ↗','Guide & source ↗'):L('查看源码 ↗','View source ↗');
   favoriteLabel();modal.showModal();modal.scrollTop=0;
 }
 star.append($('saved').querySelector('svg').cloneNode(true));
 star.onclick=()=>{
   if(fav.has(current.id))fav.delete(current.id);else fav.add(current.id);
   try{localStorage.setItem(collection,JSON.stringify([...fav]))}
-  catch{$('info').textContent=current.note+' 浏览器未允许本地存储，收藏仅当次有效。'}
+  catch{$('info').textContent=note(current)+L(' 浏览器未允许本地存储，收藏仅当次有效。',' Local storage is blocked, so saving lasts only for this visit.')} 
   favoriteLabel();render();
 };
 function reset(only=false){filter=0;favoritesOnly=only;$('search').value='';$('sort').value='rank';render()}
@@ -282,7 +349,7 @@ document.addEventListener('keydown',e=>{
     e.preventDefault();$('search').focus();
   }
 });
-if(location.hash==='#ai')filter=tabs.findIndex(b=>b.textContent==='AI 专业应用');
-render();
+if(location.hash==='#ai')filter=tabs.findIndex(b=>b.dataset.group==='AI 专业应用');
+applyLang();render();
 </script>
 </html>

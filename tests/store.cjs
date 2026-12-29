@@ -3,19 +3,28 @@ const assert=require('node:assert/strict'),path=require('node:path'),fs=require(
 const {pathToFileURL}=require('node:url'),{createHash}=require('node:crypto');
 const base=process.env.BASE||pathToFileURL(path.resolve('docs')+'/').href;
 (async()=>{
- const b=await chromium.launch({channel:'chrome',args:['--disable-gpu'],timeout:120000}),p=await b.newPage({viewport:{width:1280,height:860}});
+ const b=await chromium.launch({channel:'chrome',args:['--disable-gpu'],timeout:120000}),p=await (await b.newContext({locale:'zh-CN',viewport:{width:1280,height:860}})).newPage();
  try{
   const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(60000);
   const file=base.startsWith('file:');
   const root=file?base+'index.html':base;
   const home=base+'store.html';
   await p.goto(root,{waitUntil:'commit'});
+  await p.waitForSelector('article');
+  assert.equal(p.url(),home);
+  assert.equal(await p.locator('h1').innerText(),'轻应用商店');
+  await p.click('#lang');
+  assert.equal(await p.locator('h1').innerText(),'Light App Store');
+  assert.equal(await p.locator('.tabs button').last().innerText(),'AI Pro Apps');
+  assert.equal(await p.locator('[data-id=write] .title').innerText(),'Write');
+  await p.click('#lang');
+  assert.equal(await p.locator('h1').innerText(),'轻应用商店');
+  await p.click('nav .workspace');
   await p.waitForSelector('#open');
   assert.equal(p.url(),base+'workspace/index.html');
   await p.click('#store');
   await p.waitForSelector('article');
   assert.equal(p.url(),home);
-  assert.equal(await p.locator('h1').innerText(),'轻应用商店');
   await p.click('#origin');
   await p.waitForSelector('.card');
   assert.equal(await p.locator('.card').count(),19);
