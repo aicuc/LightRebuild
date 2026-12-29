@@ -51,6 +51,12 @@ video{display:block;width:100%;max-height:72vh;background:black}
 #list{list-style:none;padding:0}#list button{display:block;width:100%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:transparent;border:none;border-top:1px solid var(--line);border-radius:0;padding:12px}
 #list button[aria-current=true],#list button:hover{color:#9ce8bc;background:#182823}
 #now{max-width:52%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#sync{border-top:1px solid var(--line);padding-top:12px}
+#sync summary{cursor:pointer;color:var(--ink);font-weight:600}
+#sync input{background:#202c29;color:#ecf3f0;width:8em}
+[data-tool=play] #sync{width:min(94%,1140px);margin:auto}
+[data-tool=play] #sync .tips{color:inherit}
+#sync strong{overflow-wrap:anywhere}
 </style>
 <div class="bar"><button class="primary" id="open">＋ 打开视频</button><input type="file" hidden id="files" accept="video/*,.mkv,.mov,.webm,.m4v" multiple><strong id="now"></strong>
 <button class="push" id="captions" disabled>添加字幕</button><select id="speed" aria-label="速度"><option value=".5">0.5 ×</option><option value=".75">0.75 ×</option><option selected value="1">1 ×</option><option value="1.25">1.25 ×</option><option value="1.5">1.5 ×</option><option value="2">2 ×</option></select>
@@ -59,6 +65,11 @@ video{display:block;width:100%;max-height:72vh;background:black}
 <div id="empty"><svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="3"><circle cx="50" cy="50" r="45"/><path fill="currentColor" d="M42 33 68 50 42 67Z"/></svg><h1>把视频拖到这里</h1><p>一次选择多个视频，按顺序连续播放。<br>文件留在设备上，关闭页面即清空列表。</p></div>
 <video id="video" controls playsinline hidden></video></div>
 <p class="tips">空格 播放或暂停　 ← → 快退或快进 5 秒　 F 全屏　 M 静音</p>
+<details id="sync"><summary>SRT 字幕校时 · 无需视频</summary>
+<p class="tips" id="hint">正数延后，负数提前。请选择 UTF-8 字幕，最大 2 MiB。仅下载新文件。</p>
+<div class="row"><button id="shift">打开 SRT</button><input type="file" hidden id="srtFile" accept=".srt"><strong id="srtName"></strong>
+<label>偏移（毫秒） <input id="offset" value="+500" aria-describedby="hint"></label>
+<button class="primary" id="exportSrt" disabled>下载校正副本</button></div></details>
 <ol id="list"></ol>
 <output id="status" role="status"></output></main>
 <link rel="stylesheet" href="editor.css">

@@ -17,6 +17,23 @@ for(const app of apps){
    new vm.Script(file.split('<script>')[1].split('</script>')[0]);
  });
 }
+test('SRT shift preserves the file and rejects a bad cue before export',()=>{
+ const script=fs.readFileSync('src/play.html','utf8').split('<!-- script -->')[1];
+ const shift=vm.runInNewContext(script.slice(script.indexOf('function shiftSrt('),script.indexOf('let srt;'))+'\nshiftSrt');
+ const srt='\uFEFF7\r\n00:00:01,200 --> 00:00:03,400\r\n你好，\r\n世界！\r\n\r\n9\r\n00:00:59,800 --> 00:01:02,000\r\n第二段。';
+ const later='\uFEFF7\r\n00:00:01,700 --> 00:00:03,900\r\n你好，\r\n世界！\r\n\r\n9\r\n00:01:00,300 --> 00:01:02,500\r\n第二段。';
+ assert.equal(shift(srt,500),later);
+ assert.equal(shift(later,-500),srt);
+ assert.equal(shift(srt,-1200).split('\r\n')[1],'00:00:00,000 --> 00:00:02,200');
+ assert.equal(shift('1\n00:59:59,999  -->  01:00:01,000\n正文\n',1),'1\n01:00:00,000  -->  01:00:01,001\n正文\n');
+ assert.throws(()=>shift(srt,-1201),/第 1 段/);
+ for(const time of ['00:00:60,000','00:00:59.800','00:01:05,000','bad']){
+   assert.throws(()=>shift(srt.replace('00:00:59,800',time),500),/第 2 段/);
+ }
+ assert.throws(()=>shift(srt.replace('\r\n\r\n','\r\n'),500),/第 2 段/);
+ assert.throws(()=>shift(srt.slice(0,-4),500),/第 2 段/);
+ assert.throws(()=>shift(' \n',0),/空/);
+});
 const source=fs.readFileSync('src/grid.html','utf8');
 const context=vm.createContext({});
 vm.runInContext(source.slice(source.indexOf('const MAX'),source.indexOf('function commit')),context);
