@@ -57,8 +57,75 @@ $('captions').onclick=()=>pick('.srt,.vtt',async f=>{
   t.onerror=()=>say('请使用 UTF-8 编码的 SRT 或 VTT 字幕');
   v.append(t);t.track.mode='showing';
 });
+function shiftSrt(text,offset){
+  let cue=0,step=0,from=0,out='';
+  function fail(reason){throw Error('第 '+cue+' 段：'+reason)}
+  function time(value){
+    const m=/^(\d{2,}):([0-5]\d):([0-5]\d),(\d{3})$/.exec(value);
+    if(!m)fail('时间码格式错误');
+    const ms=+m[1]*3600000 + +m[2]*60000 + +m[3]*1000 + +m[4];
+    if(!Number.isSafeInteger(ms)||!Number.isSafeInteger(ms+offset))fail('时间超出范围');
+    if(ms+offset<0)fail('调整后时间早于零点');
+    return ms+offset;
+  }
+  function stamp(ms){
+    const pad=n=>String(Math.floor(n)).padStart(2,'0');
+    return pad(ms/3600000)+':'+pad(ms/60000%60)+':'+pad(ms/1000%60)+','+String(ms%1000).padStart(3,'0');
+  }
+  // 只替换时间行，保留 BOM、原始换行、序号和正文。末尾空匹配也会检查最后一段。
+  for(const m of text.matchAll(/[^\r\n]*(?:\r\n?|\n|$)/g)){
+    const line=m[0].trim();
+    if(!line){
+      if(step===1)fail('缺少时间码');
+      if(step===2)fail('缺少字幕正文');
+      step=0;
+    }else if(step===0){
+      cue++;
+      if(!/^\d+$/.test(line))fail('缺少序号');
+      step=1;
+    }else if(step===1){
+      const pair=/^(\S+)([ \t]+-->[ \t]+)(\S+)$/.exec(line);
+      if(!pair)fail('时间码格式错误');
+      const start=time(pair[1]),end=time(pair[3]);
+      if(end<start)fail('结束时间早于开始时间');
+      out+=text.slice(from,m.index)+m[0].replace(line,stamp(start)+pair[2]+stamp(end));
+      from=m.index+m[0].length;
+      step=2;
+    }else{
+      if(/^\d+:.*-->/.test(line)){cue++;fail('段落间缺少空行')}
+      step=3;
+    }
+  }
+  if(!cue)throw Error('字幕文件为空');
+  return out+text.slice(from);
+}
+let srt;
+$('shift').onclick=()=>$('srtFile').click();
+$('srtFile').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  e.target.value='';
+  $('exportSrt').disabled=true;srt=null;$('srtName').textContent='';
+  if(f.size>2097152)return say('字幕文件上限为 2 MiB');
+  $('shift').disabled=true;
+  let text;
+  try{text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await f.arrayBuffer())}
+  catch{return say('无法读取，请使用 UTF-8 编码的 SRT 字幕')}
+  finally{$('shift').disabled=false}
+  try{shiftSrt(text,0)}catch(e){return say(e.message)}
+  srt={text,name:f.name};$('srtName').textContent=f.name;
+  $('exportSrt').disabled=false;$('offset').focus();say('已读取字幕，请设置偏移量');
+};
+$('exportSrt').onclick=()=>{
+  const value=$('offset').value.trim();
+  if(!/^[+-]?\d+$/.test(value)||!Number.isSafeInteger(+value))return say('请输入整数毫秒');
+  try{
+    const text=shiftSrt(srt.text,+value);
+    saveText(text,srt.name.replace(/\.srt$/i,'')+'-校时.srt','application/x-subrip');
+    say('已生成校正副本，原件未修改');
+  }catch(e){say(e.message)}
+};
 document.onkeydown=e=>{
-  if(index<0||e.ctrlKey||e.metaKey||e.altKey||['SELECT','BUTTON','VIDEO'].includes(e.target.tagName))return;
+  if(index<0||e.ctrlKey||e.metaKey||e.altKey||e.target.closest('#sync')||['SELECT','BUTTON','VIDEO'].includes(e.target.tagName))return;
   if(e.code==='Space'){e.preventDefault();if(v.paused)play();else v.pause()}
   if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();v.currentTime+=e.key==='ArrowLeft'?-5:5}
   if(e.code==='KeyM')v.muted=!v.muted;

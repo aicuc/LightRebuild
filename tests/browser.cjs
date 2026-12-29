@@ -32,10 +32,11 @@ async function test(){
  }
  if(fs.existsSync('docs/projects.html')){
    await page.goto(base+'projects.html');await page.waitForSelector('.card');
-   assert.equal(await page.locator('.card').count(),18);
+   const apps=[...require('../src/catalog.json'),...require('../src/online-apps.json')];
+   assert.equal(await page.locator('.card').count(),apps.length);
    await page.screenshot({path:tmp+'/home.png',fullPage:true});
    await page.getByRole('button',{name:'Mac 原生'}).click();
-   assert.equal(await page.locator('.card:visible').count(),7);
+   assert.equal(await page.locator('.card:visible').count(),apps.filter(a=>a.group==='Mac').length);
    await page.setViewportSize({width:390,height:844});await page.reload();
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    await page.screenshot({path:tmp+'/phone.png'});await page.setViewportSize({width:1340,height:920});
@@ -48,6 +49,19 @@ async function test(){
    const file=await download('save',tool+'.txt');
    assert(fs.readFileSync(file,'utf8').includes(expected));
  }
+ await load('play');
+ await page.click('#sync summary');
+ const sub=tmp+'/test.srt', original='1\n00:00:01,200 --> 00:00:03,400\n你好，\n世界！\n\n2\n00:00:59,800 --> 00:01:01,000\n再见。';
+ fs.writeFileSync(sub,original);
+ const [picker]=await Promise.all([page.waitForEvent('filechooser'),click('shift')]);
+ await picker.setFiles(sub);
+ await page.waitForSelector('#exportSrt:enabled');
+ await page.fill('#offset','-1201');await click('exportSrt');
+ assert.match(await page.innerText('#status'),/第 1 段/);
+ await page.fill('#offset','+500');
+ const corrected=await download('exportSrt','shifted.srt');
+ assert.equal(fs.readFileSync(corrected,'utf8'),'1\n00:00:01,700 --> 00:00:03,900\n你好，\n世界！\n\n2\n00:01:00,300 --> 00:01:01,500\n再见。');
+ assert.equal(fs.readFileSync(sub,'utf8'),original);
  await load('chapters');
  await page.fill('#notes','1:20 访谈\n00:00 开头');
  await page.fill('#link','https://www.bilibili.com/video/BV1234567890/?p=2');
