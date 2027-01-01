@@ -69,12 +69,16 @@ function saveText(text,name,type='text/plain'){
   download(new Blob([text],{type:type+';charset=utf-8'}),name);
 }
 function pick(accept,handle){
-  const input=document.createElement('input');
-  input.type='file';input.accept=accept;
+  pick.el?.remove();
+  const input=pick.el=document.createElement('input');
+  input.type='file';input.accept=accept;input.hidden=true;
+  const done=()=>{if(pick.el===input)pick.el=null;input.remove()};
   input.onchange=async()=>{
-    const f=input.files[0];if(!f)return;
+    const f=input.files[0];done();if(!f)return;
     try{await handle(f)}catch(e){say(e.message||'无法打开该文件')}
   };
+  input.oncancel=done;
+  document.body.append(input);
   input.click();
 }
 let dirty=false;

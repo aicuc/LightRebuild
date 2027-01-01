@@ -17,6 +17,58 @@ for(const app of apps){
    new vm.Script(file.split('<script>')[1].split('</script>')[0]);
  });
 }
+test('file pickers stay mounted in document.body while open for WebKit/Safari',async()=>{
+ const makeDom=()=>{
+   const mounted=new Set();
+   let clickedConnected=false,last=null;
+   const document={
+     body:{append(el){mounted.add(el)}},
+     createElement(tag){
+       assert.equal(tag,'input');
+       const el={files:[],remove(){mounted.delete(el)},click(){clickedConnected=mounted.has(el)&&el.hidden===true}};
+       return last=el;
+     }
+   };
+   return {document,mounted,state:()=>({clickedConnected,last})};
+ };
+ const shell=fs.readFileSync('src/shell.html','utf8');
+ const pickFn=shell.slice(shell.indexOf('function pick('),shell.indexOf('let dirty=false;'));
+ const dom1=makeDom();
+ let status='',received=null;
+ const pick=vm.runInNewContext(pickFn+'\npick',{document:dom1.document,say:m=>{status=m}});
+ pick('.csv,.tsv,.xlsx',async f=>{received=f});
+ assert.equal(dom1.state().clickedConnected,true);
+ assert.equal(dom1.mounted.size,1);
+ dom1.state().last.files=[{name:'sample.csv'}];
+ await dom1.state().last.onchange();
+ assert.equal(received.name,'sample.csv');
+ assert.equal(dom1.mounted.size,0);
+ pick('.csv',async()=>{});
+ assert.equal(dom1.mounted.size,1);
+ const stale=dom1.state().last;
+ pick('.csv',async()=>{throw Error('格式错误')});
+ assert.equal(dom1.mounted.has(stale),false);
+ assert.equal(dom1.mounted.size,1);
+ dom1.state().last.oncancel();
+ assert.equal(dom1.mounted.size,0);
+ pick('.csv',async()=>{throw Error('格式错误')});
+ dom1.state().last.files=[{name:'bad.csv'}];
+ await dom1.state().last.onchange();
+ assert.equal(status,'格式错误');
+
+ const media=fs.readFileSync('src/workspace/media.js','utf8');
+ const capFn=media.slice(media.indexOf('function pickCaption('),media.indexOf('function playlist('));
+ const dom2=makeDom();
+ let caption=null;
+ const pickCaption=vm.runInNewContext(capFn+'\npickCaption',{document:dom2.document,setCaption:f=>{caption=f}});
+ pickCaption('.srt,.vtt');
+ assert.equal(dom2.state().clickedConnected,true);
+ assert.equal(dom2.mounted.size,1);
+ dom2.state().last.files=[{name:'sub.srt'}];
+ dom2.state().last.onchange();
+ assert.equal(caption.name,'sub.srt');
+ assert.equal(dom2.mounted.size,0);
+});
 test('SRT shift preserves the file and rejects a bad cue before export',()=>{
  const script=fs.readFileSync('src/play.html','utf8').split('<!-- script -->')[1];
  const shift=vm.runInNewContext(script.slice(script.indexOf('function shiftSrt('),script.indexOf('let srt;'))+'\nshiftSrt');
