@@ -40,10 +40,22 @@ const mediaEditor = (() => {
   }
 
   function pickCaption(accept) {
-    const input = document.createElement('input');
+    pickCaption.el?.remove();
+    const input = pickCaption.el = document.createElement('input');
     input.type = 'file';
     input.accept = accept;
-    input.onchange = () => { if (input.files[0]) setCaption(input.files[0]); };
+    input.hidden = true;
+    const done = () => {
+      if (pickCaption.el === input) pickCaption.el = null;
+      input.remove();
+    };
+    input.onchange = () => {
+      const file = input.files[0];
+      done();
+      if (file) setCaption(file);
+    };
+    input.oncancel = done;
+    document.body.append(input);
     input.click();
   }
 
